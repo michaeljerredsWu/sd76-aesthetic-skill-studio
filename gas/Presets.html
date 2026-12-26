@@ -1,0 +1,733 @@
+<script>
+(function (global) {
+  'use strict';
+
+  const ARCHETYPES = [
+    {
+      id: 'warm-approachable',
+      label: 'Warm & Approachable',
+      tagline: 'Friendly, welcoming surfaces with soft corners and clear visual signposts.',
+      emoji: '☀️',
+    },
+    {
+      id: 'calm-minimal',
+      label: 'Calm & Minimal',
+      tagline: 'Low-clutter layouts with generous breathing room for focused learning.',
+      emoji: '🍃',
+    },
+    {
+      id: 'editorial-academic',
+      label: 'Crisp Editorial',
+      tagline: 'Classic typography, sharp hierarchy, and structured margin notes.',
+      emoji: '📖',
+    },
+    {
+      id: 'playful-illustrated',
+      label: 'Playful & Expressive',
+      tagline: 'Cheerful accents, tactile cards, and engaging icons for younger learners.',
+      emoji: '🎨',
+    },
+    {
+      id: 'bold-high-contrast',
+      label: 'Bold & High-Contrast',
+      tagline: 'Maximum legibility from the back row and across every photocopy.',
+      emoji: '⚡',
+    },
+    {
+      id: 'nature-organic',
+      label: 'Nature & Inquiry',
+      tagline: 'Grounded earth tones and calm organic rhythm for project-based classrooms.',
+      emoji: '🌿',
+    },
+  ];
+
+  const FONT_PAIRINGS = {
+    'friendly-sans': {
+      id: 'friendly-sans',
+      label: 'Friendly Modern Sans',
+      heading: "'Plus Jakarta Sans', system-ui, sans-serif",
+      body: "'Inter', system-ui, sans-serif",
+      mono: "'JetBrains Mono', ui-monospace, monospace",
+      description: 'Warm geometric headings paired with crisp, legible body text.',
+    },
+    'clean-stem': {
+      id: 'clean-stem',
+      label: 'Clean STEM & Technical',
+      heading: "'Space Grotesk', system-ui, sans-serif",
+      body: "'IBM Plex Sans', system-ui, sans-serif",
+      mono: "'JetBrains Mono', ui-monospace, monospace",
+      description: 'Structured precision with distinct numerals for math and science.',
+    },
+    'editorial-serif': {
+      id: 'editorial-serif',
+      label: 'Editorial Humanities',
+      heading: "'Fraunces', Georgia, serif",
+      body: "'Source Sans 3', system-ui, sans-serif",
+      mono: "'JetBrains Mono', ui-monospace, monospace",
+      description: 'Expressive literary serif headings with effortless reading flow.',
+    },
+    'accessible-lexend': {
+      id: 'accessible-lexend',
+      label: 'Accessible / Dyslexia-Friendly',
+      heading: "'Lexend', system-ui, sans-serif",
+      body: "'Atkinson Hyperlegible', 'Lexend', system-ui, sans-serif",
+      mono: "'JetBrains Mono', ui-monospace, monospace",
+      description: 'Unambiguous letterforms engineered to reduce visual crowding.',
+    },
+    'playful-display': {
+      id: 'playful-display',
+      label: 'Early Years Playful',
+      heading: "'Fredoka', system-ui, sans-serif",
+      body: "'Nunito', system-ui, sans-serif",
+      mono: "'JetBrains Mono', ui-monospace, monospace",
+      description: 'Rounded single-story letterforms ideal for emerging readers.',
+    },
+    'swiss-minimal': {
+      id: 'swiss-minimal',
+      label: 'Swiss Classroom Studio',
+      heading: "'Inter', system-ui, sans-serif",
+      body: "'Inter', system-ui, sans-serif",
+      mono: "'JetBrains Mono', ui-monospace, monospace",
+      description: 'Timeless typographic clarity driven purely by scale and weight.',
+    },
+  };
+
+  const HANDOUT_TYPES = [
+    { id: 'guided-notes', label: 'Guided Notes', desc: 'Cornell / fill-in-the-blank structured notes' },
+    { id: 'practice-worksheet', label: 'Practice Worksheet', desc: 'Scaffolded problems with clear work zones' },
+    { id: 'lab-sheet', label: 'Lab / Inquiry Sheet', desc: 'Hypothesis, data table, and reflection prompts' },
+    { id: 'reading-article', label: 'Reading / Article', desc: 'Annotated text with vocab margin callouts' },
+    { id: 'exit-ticket', label: 'Exit Ticket / Quick Check', desc: 'Half-sheet formative check-in' },
+    { id: 'rubric-checklist', label: 'Rubric / Checklist', desc: 'Clear student-friendly success criteria' },
+  ];
+
+  const SLIDE_TYPES = [
+    { id: 'lesson-hook', label: 'Lesson Hook / Agenda', desc: 'Warm-up prompt, objectives, and class flow' },
+    { id: 'direct-instruction', label: 'Concept Explanation', desc: 'One big idea + anchor visual' },
+    { id: 'worked-example', label: 'Worked Example', desc: 'Color-coded step-by-step walkthrough' },
+    { id: 'group-activity', label: 'Think-Pair-Share / Activity', desc: 'Clear instructions + visible timer cue' },
+    { id: 'summary-exit', label: 'Summary / Exit Prompt', desc: 'Key takeaways and closing question' },
+  ];
+
+  const WEBSITE_TYPES = [
+    { id: 'unit-hub', label: 'Unit Hub / Course Home', desc: 'Weekly schedule, big ideas, and quick links' },
+    { id: 'study-guide', label: 'Interactive Study Guide', desc: 'Expandable review cards and self-checks' },
+    { id: 'assignment-portal', label: 'Assignment / Project Portal', desc: 'Milestones, rubric, and exemplars' },
+    { id: 'resource-library', label: 'Resource Library', desc: 'Filterable videos, readings, and tools' },
+  ];
+
+  const PRESETS = [
+    {
+      id: 'warm-elementary',
+      name: 'Warm Elementary Craft',
+      badge: 'Grades K–5',
+      description: 'Welcoming cream surfaces, friendly rounded headings, teal & amber accents.',
+      profile: {
+        meta: {
+          skillName: 'Warm Elementary Classroom Aesthetic',
+          skillSlug: 'warm-elementary-classroom-aesthetic',
+          teacherName: 'Teacher',
+          gradeBand: '3-5',
+          subjectArea: 'Cross-Curricular',
+          summary: 'Warm, structured, and encouraging materials with clear visual chunking.',
+        },
+        personality: {
+          archetype: 'warm-approachable',
+          formality: 2,
+          scaffolding: 4,
+          visualEnergy: 3,
+          accessibility: {
+            dyslexiaFriendly: false,
+            highContrast: false,
+            reducedClutter: true,
+            inkSaverDefault: true,
+          },
+        },
+        visual: {
+          palette: {
+            primary: '#0F766E',
+            secondary: '#D97706',
+            accent: '#E11D48',
+            background: '#FFFDF8',
+            surface: '#F6F1E7',
+            text: '#1F2937',
+            mutedText: '#57534E',
+          },
+          fontPairing: 'friendly-sans',
+          baseFontSize: 15,
+          lineHeight: 1.55,
+          cornerRadius: 12,
+          borderStyle: 'crisp',
+          elevation: 'subtle',
+          density: 'balanced',
+          iconStyle: 'friendly-rounded',
+        },
+        handouts: {
+          enabledTypes: ['guided-notes', 'practice-worksheet', 'exit-ticket', 'rubric-checklist'],
+          paperSize: 'letter',
+          printMode: 'ink-saver',
+          headerStyle: 'banner-bar',
+          answerSpaceStyle: 'lined',
+          calloutStyle: 'left-accent',
+          marginPreset: 'standard',
+          showLearningTarget: true,
+          showNameDateBar: true,
+        },
+        slides: {
+          enabledTypes: ['lesson-hook', 'direct-instruction', 'worked-example', 'group-activity', 'summary-exit'],
+          aspectRatio: '16:9',
+          polarity: 'warm',
+          minBodyPt: 28,
+          maxBulletsPerSlide: 4,
+          layoutPreference: 'split-visual',
+          showSlideNumber: true,
+          showLearningGoalFooter: true,
+          interactiveCues: true,
+        },
+        websites: {
+          enabledTypes: ['unit-hub', 'study-guide', 'assignment-portal'],
+          navStyle: 'top',
+          heroStyle: 'compact-banner',
+          motionLevel: 'subtle',
+          chromebookOptimized: true,
+          includePrintButton: true,
+          includeSelfCheckCards: true,
+          cardStyle: 'soft-bordered',
+        },
+      },
+    },
+    {
+      id: 'clean-stem',
+      name: 'Clean Modern STEM',
+      badge: 'Grades 6–12',
+      description: 'Crisp technical typography, structured grids, cobalt & slate clarity.',
+      profile: {
+        meta: {
+          skillName: 'Clean Modern STEM Aesthetic',
+          skillSlug: 'clean-modern-stem-aesthetic',
+          teacherName: 'Teacher',
+          gradeBand: '9-12',
+          subjectArea: 'STEM / Math & Science',
+          summary: 'Structured, grid-aligned STEM materials with crystal-clear worked examples.',
+        },
+        personality: {
+          archetype: 'calm-minimal',
+          formality: 4,
+          scaffolding: 3,
+          visualEnergy: 2,
+          accessibility: {
+            dyslexiaFriendly: false,
+            highContrast: true,
+            reducedClutter: true,
+            inkSaverDefault: true,
+          },
+        },
+        visual: {
+          palette: {
+            primary: '#1D4ED8',
+            secondary: '#0E7490',
+            accent: '#EA580C',
+            background: '#FFFFFF',
+            surface: '#F1F5F9',
+            text: '#0F172A',
+            mutedText: '#475569',
+          },
+          fontPairing: 'clean-stem',
+          baseFontSize: 14,
+          lineHeight: 1.5,
+          cornerRadius: 6,
+          borderStyle: 'hairline',
+          elevation: 'flat',
+          density: 'compact',
+          iconStyle: 'minimal-line',
+        },
+        handouts: {
+          enabledTypes: ['guided-notes', 'practice-worksheet', 'lab-sheet', 'exit-ticket'],
+          paperSize: 'letter',
+          printMode: 'ink-saver',
+          headerStyle: 'clean-rule',
+          answerSpaceStyle: 'grid',
+          calloutStyle: 'boxed-label',
+          marginPreset: 'standard',
+          showLearningTarget: true,
+          showNameDateBar: true,
+        },
+        slides: {
+          enabledTypes: ['lesson-hook', 'direct-instruction', 'worked-example', 'group-activity', 'summary-exit'],
+          aspectRatio: '16:9',
+          polarity: 'light',
+          minBodyPt: 26,
+          maxBulletsPerSlide: 4,
+          layoutPreference: 'two-column',
+          showSlideNumber: true,
+          showLearningGoalFooter: true,
+          interactiveCues: true,
+        },
+        websites: {
+          enabledTypes: ['unit-hub', 'study-guide', 'resource-library'],
+          navStyle: 'sidebar',
+          heroStyle: 'minimal-text',
+          motionLevel: 'none',
+          chromebookOptimized: true,
+          includePrintButton: true,
+          includeSelfCheckCards: true,
+          cardStyle: 'crisp-outline',
+        },
+      },
+    },
+    {
+      id: 'editorial-humanities',
+      name: 'Editorial Humanities',
+      badge: 'Grades 7–12',
+      description: 'Literary serif headings, warm paper tones, terracotta & deep navy ink.',
+      profile: {
+        meta: {
+          skillName: 'Editorial Humanities Aesthetic',
+          skillSlug: 'editorial-humanities-aesthetic',
+          teacherName: 'Teacher',
+          gradeBand: '9-12',
+          subjectArea: 'Humanities / ELA & Social',
+          summary: 'Magazine-inspired reading handouts, discussion slides, and seminar hubs.',
+        },
+        personality: {
+          archetype: 'editorial-academic',
+          formality: 4,
+          scaffolding: 3,
+          visualEnergy: 2,
+          accessibility: {
+            dyslexiaFriendly: false,
+            highContrast: false,
+            reducedClutter: true,
+            inkSaverDefault: true,
+          },
+        },
+        visual: {
+          palette: {
+            primary: '#1E3A5F',
+            secondary: '#B45309',
+            accent: '#9F1239',
+            background: '#FAF8F5',
+            surface: '#F2ECE4',
+            text: '#1C1917',
+            mutedText: '#57534E',
+          },
+          fontPairing: 'editorial-serif',
+          baseFontSize: 15,
+          lineHeight: 1.65,
+          cornerRadius: 4,
+          borderStyle: 'hairline',
+          elevation: 'flat',
+          density: 'airy',
+          iconStyle: 'minimal-line',
+        },
+        handouts: {
+          enabledTypes: ['reading-article', 'guided-notes', 'rubric-checklist', 'exit-ticket'],
+          paperSize: 'letter',
+          printMode: 'bw-photocopy',
+          headerStyle: 'clean-rule',
+          answerSpaceStyle: 'lined',
+          calloutStyle: 'left-accent',
+          marginPreset: 'wide',
+          showLearningTarget: true,
+          showNameDateBar: true,
+        },
+        slides: {
+          enabledTypes: ['lesson-hook', 'direct-instruction', 'group-activity', 'summary-exit'],
+          aspectRatio: '16:9',
+          polarity: 'warm',
+          minBodyPt: 28,
+          maxBulletsPerSlide: 3,
+          layoutPreference: 'single-big-idea',
+          showSlideNumber: true,
+          showLearningGoalFooter: true,
+          interactiveCues: false,
+        },
+        websites: {
+          enabledTypes: ['unit-hub', 'assignment-portal', 'resource-library'],
+          navStyle: 'top',
+          heroStyle: 'minimal-text',
+          motionLevel: 'subtle',
+          chromebookOptimized: true,
+          includePrintButton: true,
+          includeSelfCheckCards: false,
+          cardStyle: 'crisp-outline',
+        },
+      },
+    },
+    {
+      id: 'high-contrast-accessible',
+      name: 'High-Contrast Accessible',
+      badge: 'All Grades (UDL)',
+      description: 'Atkinson Hyperlegible + Lexend, WCAG AAA 7:1+ contrast, calm chunking.',
+      profile: {
+        meta: {
+          skillName: 'UDL High-Contrast Classroom Aesthetic',
+          skillSlug: 'udl-high-contrast-classroom-aesthetic',
+          teacherName: 'Teacher',
+          gradeBand: 'General',
+          subjectArea: 'Cross-Curricular',
+          summary: 'Universal Design for Learning aesthetic prioritizing effortless readability and zero distractions.',
+        },
+        personality: {
+          archetype: 'bold-high-contrast',
+          formality: 3,
+          scaffolding: 5,
+          visualEnergy: 2,
+          accessibility: {
+            dyslexiaFriendly: true,
+            highContrast: true,
+            reducedClutter: true,
+            inkSaverDefault: true,
+          },
+        },
+        visual: {
+          palette: {
+            primary: '#003D82',
+            secondary: '#005A32',
+            accent: '#B3261E',
+            background: '#FFFFFF',
+            surface: '#F3F4F6',
+            text: '#111827',
+            mutedText: '#374151',
+          },
+          fontPairing: 'accessible-lexend',
+          baseFontSize: 16,
+          lineHeight: 1.65,
+          cornerRadius: 8,
+          borderStyle: 'crisp',
+          elevation: 'flat',
+          density: 'airy',
+          iconStyle: 'minimal-line',
+        },
+        handouts: {
+          enabledTypes: ['guided-notes', 'practice-worksheet', 'reading-article', 'exit-ticket', 'rubric-checklist'],
+          paperSize: 'letter',
+          printMode: 'bw-photocopy',
+          headerStyle: 'banner-bar',
+          answerSpaceStyle: 'open-box',
+          calloutStyle: 'boxed-label',
+          marginPreset: 'wide',
+          showLearningTarget: true,
+          showNameDateBar: true,
+        },
+        slides: {
+          enabledTypes: ['lesson-hook', 'direct-instruction', 'worked-example', 'group-activity', 'summary-exit'],
+          aspectRatio: '16:9',
+          polarity: 'light',
+          minBodyPt: 32,
+          maxBulletsPerSlide: 3,
+          layoutPreference: 'single-big-idea',
+          showSlideNumber: true,
+          showLearningGoalFooter: true,
+          interactiveCues: true,
+        },
+        websites: {
+          enabledTypes: ['unit-hub', 'study-guide', 'assignment-portal', 'resource-library'],
+          navStyle: 'top',
+          heroStyle: 'compact-banner',
+          motionLevel: 'none',
+          chromebookOptimized: true,
+          includePrintButton: true,
+          includeSelfCheckCards: true,
+          cardStyle: 'crisp-outline',
+        },
+      },
+    },
+    {
+      id: 'nature-inquiry',
+      name: 'Nature & Inquiry Studio',
+      badge: 'All Grades',
+      description: 'Sage forest greens, warm stone surfaces, and calm inquiry-focused flow.',
+      profile: {
+        meta: {
+          skillName: 'Nature Inquiry Studio Aesthetic',
+          skillSlug: 'nature-inquiry-studio-aesthetic',
+          teacherName: 'Teacher',
+          gradeBand: '6-8',
+          subjectArea: 'Science & Cross-Curricular',
+          summary: 'Grounded, organic classroom visuals built for inquiry labs and project reflection.',
+        },
+        personality: {
+          archetype: 'nature-organic',
+          formality: 2,
+          scaffolding: 4,
+          visualEnergy: 3,
+          accessibility: {
+            dyslexiaFriendly: false,
+            highContrast: false,
+            reducedClutter: true,
+            inkSaverDefault: true,
+          },
+        },
+        visual: {
+          palette: {
+            primary: '#2F6F4E',
+            secondary: '#8C5E3C',
+            accent: '#C2410C',
+            background: '#FBFBF7',
+            surface: '#EEF2EA',
+            text: '#1E2923',
+            mutedText: '#4B5B51',
+          },
+          fontPairing: 'friendly-sans',
+          baseFontSize: 15,
+          lineHeight: 1.58,
+          cornerRadius: 14,
+          borderStyle: 'hairline',
+          elevation: 'subtle',
+          density: 'airy',
+          iconStyle: 'friendly-rounded',
+        },
+        handouts: {
+          enabledTypes: ['lab-sheet', 'guided-notes', 'rubric-checklist', 'exit-ticket'],
+          paperSize: 'letter',
+          printMode: 'ink-saver',
+          headerStyle: 'banner-bar',
+          answerSpaceStyle: 'open-box',
+          calloutStyle: 'left-accent',
+          marginPreset: 'standard',
+          showLearningTarget: true,
+          showNameDateBar: true,
+        },
+        slides: {
+          enabledTypes: ['lesson-hook', 'direct-instruction', 'group-activity', 'summary-exit'],
+          aspectRatio: '16:9',
+          polarity: 'warm',
+          minBodyPt: 28,
+          maxBulletsPerSlide: 4,
+          layoutPreference: 'split-visual',
+          showSlideNumber: true,
+          showLearningGoalFooter: true,
+          interactiveCues: true,
+        },
+        websites: {
+          enabledTypes: ['unit-hub', 'assignment-portal', 'resource-library'],
+          navStyle: 'top',
+          heroStyle: 'full-card',
+          motionLevel: 'subtle',
+          chromebookOptimized: true,
+          includePrintButton: true,
+          includeSelfCheckCards: true,
+          cardStyle: 'soft-bordered',
+        },
+      },
+    },
+    {
+      id: 'early-years-playful',
+      name: 'Early Years Playful',
+      badge: 'Grades K–2',
+      description: 'Cheerful indigo & coral accents, rounded single-story letters, generous spacing.',
+      profile: {
+        meta: {
+          skillName: 'Early Years Playful Aesthetic',
+          skillSlug: 'early-years-playful-aesthetic',
+          teacherName: 'Teacher',
+          gradeBand: 'K-2',
+          subjectArea: 'Early Years / General',
+          summary: 'Joyful, tactile visuals with big icons and generous writing space for young learners.',
+        },
+        personality: {
+          archetype: 'playful-illustrated',
+          formality: 1,
+          scaffolding: 5,
+          visualEnergy: 4,
+          accessibility: {
+            dyslexiaFriendly: true,
+            highContrast: false,
+            reducedClutter: true,
+            inkSaverDefault: true,
+          },
+        },
+        visual: {
+          palette: {
+            primary: '#4338CA',
+            secondary: '#0D9488',
+            accent: '#E11D48',
+            background: '#FFFDF9',
+            surface: '#EEF2FF',
+            text: '#1E1B4B',
+            mutedText: '#4B5563',
+          },
+          fontPairing: 'playful-display',
+          baseFontSize: 16,
+          lineHeight: 1.65,
+          cornerRadius: 18,
+          borderStyle: 'dashed',
+          elevation: 'offset',
+          density: 'airy',
+          iconStyle: 'emoji-accents',
+        },
+        handouts: {
+          enabledTypes: ['practice-worksheet', 'exit-ticket', 'rubric-checklist'],
+          paperSize: 'letter',
+          printMode: 'ink-saver',
+          headerStyle: 'pill-badge',
+          answerSpaceStyle: 'open-box',
+          calloutStyle: 'boxed-label',
+          marginPreset: 'wide',
+          showLearningTarget: true,
+          showNameDateBar: true,
+        },
+        slides: {
+          enabledTypes: ['lesson-hook', 'direct-instruction', 'group-activity', 'summary-exit'],
+          aspectRatio: '16:9',
+          polarity: 'light',
+          minBodyPt: 34,
+          maxBulletsPerSlide: 3,
+          layoutPreference: 'single-big-idea',
+          showSlideNumber: false,
+          showLearningGoalFooter: true,
+          interactiveCues: true,
+        },
+        websites: {
+          enabledTypes: ['unit-hub', 'resource-library'],
+          navStyle: 'top',
+          heroStyle: 'full-card',
+          motionLevel: 'playful',
+          chromebookOptimized: true,
+          includePrintButton: true,
+          includeSelfCheckCards: true,
+          cardStyle: 'playful-offset',
+        },
+      },
+    },
+  ];
+
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function sanitizeSkillSlug(raw) {
+    const cleaned = String(raw || '')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60);
+    return cleaned || 'classroom-aesthetic';
+  }
+
+  function normalizeHex(hex, fallback) {
+    if (typeof hex !== 'string') return fallback;
+    const trimmed = hex.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toUpperCase();
+    if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+      return (
+        '#' +
+        trimmed[1] + trimmed[1] +
+        trimmed[2] + trimmed[2] +
+        trimmed[3] + trimmed[3]
+      ).toUpperCase();
+    }
+    return fallback;
+  }
+
+  function hexToRgb(hex) {
+    const norm = normalizeHex(hex, '#000000').slice(1);
+    return {
+      r: parseInt(norm.slice(0, 2), 16),
+      g: parseInt(norm.slice(2, 4), 16),
+      b: parseInt(norm.slice(4, 6), 16),
+    };
+  }
+
+  function relativeLuminance(hex) {
+    const rgb = hexToRgb(hex);
+    const channels = [rgb.r, rgb.g, rgb.b].map(function (c) {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  }
+
+  function computeContrastRatio(hexA, hexB) {
+    const lumA = relativeLuminance(hexA);
+    const lumB = relativeLuminance(hexB);
+    const lighter = Math.max(lumA, lumB);
+    const darker = Math.min(lumA, lumB);
+    return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
+  }
+
+  function getContrastGrade(ratio) {
+    if (ratio >= 7) return { level: 'AAA', pass: true, label: 'AAA (' + ratio.toFixed(1) + ':1)' };
+    if (ratio >= 4.5) return { level: 'AA', pass: true, label: 'AA (' + ratio.toFixed(1) + ':1)' };
+    if (ratio >= 3) return { level: 'AA-Large', pass: false, label: 'Large Only (' + ratio.toFixed(1) + ':1)' };
+    return { level: 'Fail', pass: false, label: 'Low (' + ratio.toFixed(1) + ':1)' };
+  }
+
+  function clampInt(val, min, max, fallback) {
+    const n = parseInt(val, 10);
+    if (isNaN(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function validateGeminiExtraction(raw, baseProfile) {
+    const safeBase = baseProfile || deepClone(PRESETS[0].profile);
+    if (!raw || typeof raw !== 'object') {
+      return { patch: {}, warnings: ['No structured aesthetic fields were returned.'] };
+    }
+
+    const validArchetypes = ARCHETYPES.map(function (a) { return a.id; });
+    const validFonts = Object.keys(FONT_PAIRINGS);
+    const validBorders = ['none', 'hairline', 'crisp', 'dashed'];
+    const validElevations = ['flat', 'subtle', 'offset'];
+    const validDensities = ['compact', 'balanced', 'airy'];
+    const validPolarities = ['light', 'dark', 'warm'];
+
+    const palette = raw.palette && typeof raw.palette === 'object' ? raw.palette : {};
+    const safePalette = {
+      primary: normalizeHex(palette.primary, safeBase.visual.palette.primary),
+      secondary: normalizeHex(palette.secondary, safeBase.visual.palette.secondary),
+      accent: normalizeHex(palette.accent, safeBase.visual.palette.accent),
+      background: normalizeHex(palette.background, safeBase.visual.palette.background),
+      surface: normalizeHex(palette.surface, safeBase.visual.palette.surface),
+      text: normalizeHex(palette.text, safeBase.visual.palette.text),
+      mutedText: normalizeHex(palette.mutedText, safeBase.visual.palette.mutedText),
+    };
+
+    const warnings = [];
+    const textContrast = computeContrastRatio(safePalette.text, safePalette.background);
+    if (textContrast < 4.5) {
+      warnings.push('Extracted text/background contrast was low (' + textContrast + ':1); adjusted text ink for legibility.');
+      safePalette.text = relativeLuminance(safePalette.background) > 0.5 ? '#111827' : '#F8FAFC';
+    }
+
+    return {
+      patch: {
+        archetype: validArchetypes.indexOf(raw.archetype) !== -1 ? raw.archetype : safeBase.personality.archetype,
+        formality: clampInt(raw.formality, 1, 5, safeBase.personality.formality),
+        visualEnergy: clampInt(raw.visualEnergy, 1, 5, safeBase.personality.visualEnergy),
+        palette: safePalette,
+        fontPairing: validFonts.indexOf(raw.fontPairing) !== -1 ? raw.fontPairing : safeBase.visual.fontPairing,
+        cornerRadius: clampInt(raw.cornerRadius, 0, 20, safeBase.visual.cornerRadius),
+        borderStyle: validBorders.indexOf(raw.borderStyle) !== -1 ? raw.borderStyle : safeBase.visual.borderStyle,
+        elevation: validElevations.indexOf(raw.elevation) !== -1 ? raw.elevation : safeBase.visual.elevation,
+        density: validDensities.indexOf(raw.density) !== -1 ? raw.density : safeBase.visual.density,
+        slidePolarity: validPolarities.indexOf(raw.slidePolarity) !== -1 ? raw.slidePolarity : safeBase.slides.polarity,
+      },
+      rationale: typeof raw.rationale === 'string' ? raw.rationale.trim() : '',
+      warnings: warnings,
+    };
+  }
+
+  function getDefaultProfile() {
+    return deepClone(PRESETS[0].profile);
+  }
+
+  global.StudioPresets = {
+    ARCHETYPES: ARCHETYPES,
+    FONT_PAIRINGS: FONT_PAIRINGS,
+    HANDOUT_TYPES: HANDOUT_TYPES,
+    SLIDE_TYPES: SLIDE_TYPES,
+    WEBSITE_TYPES: WEBSITE_TYPES,
+    PRESETS: PRESETS,
+    deepClone: deepClone,
+    sanitizeSkillSlug: sanitizeSkillSlug,
+    normalizeHex: normalizeHex,
+    computeContrastRatio: computeContrastRatio,
+    getContrastGrade: getContrastGrade,
+    validateGeminiExtraction: validateGeminiExtraction,
+    getDefaultProfile: getDefaultProfile,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>

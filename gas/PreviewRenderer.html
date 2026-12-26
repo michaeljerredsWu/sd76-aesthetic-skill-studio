@@ -1,0 +1,368 @@
+<script>
+(function (global) {
+  'use strict';
+
+  function esc(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getBorderCss(style, color) {
+    if (style === 'none') return '1px solid transparent';
+    if (style === 'crisp') return '2px solid ' + color;
+    if (style === 'dashed') return '2px dashed ' + color;
+    return '1px solid ' + color + '33';
+  }
+
+  function getShadowCss(elevation, ink) {
+    if (elevation === 'flat') return 'none';
+    if (elevation === 'offset') return '4px 4px 0 ' + ink + 'CC';
+    return '0 6px 18px rgba(15, 23, 42, 0.08)';
+  }
+
+  function getPaddingScale(density) {
+    if (density === 'compact') return { card: '12px', page: '18px', gap: '10px' };
+    if (density === 'airy') return { card: '22px', page: '28px', gap: '18px' };
+    return { card: '16px', page: '22px', gap: '14px' };
+  }
+
+  function renderAnswerSpace(style, primary) {
+    if (style === 'grid') {
+      return (
+        '<div style="height:68px;border:1px solid #cbd5e1;border-radius:4px;' +
+        'background-image:radial-gradient(#94a3b8 1px, transparent 1px);background-size:12px 12px;margin-top:8px;"></div>'
+      );
+    }
+    if (style === 'open-box') {
+      return (
+        '<div style="height:64px;border:1.5px solid ' + primary + '66;border-radius:6px;background:#ffffff;margin-top:8px;"></div>'
+      );
+    }
+    if (style === 'blank') {
+      return '<div style="height:56px;margin-top:6px;"></div>';
+    }
+    return (
+      '<div style="margin-top:10px;display:flex;flex-direction:column;gap:18px;">' +
+      '<div style="border-bottom:1px solid #94a3b8;"></div>' +
+      '<div style="border-bottom:1px solid #94a3b8;"></div>' +
+      '<div style="border-bottom:1px solid #94a3b8;"></div>' +
+      '</div>'
+    );
+  }
+
+  function renderHandoutPreview(profile, subType, photocopyMode) {
+    const P = global.StudioPresets;
+    const pal = profile.visual.palette;
+    const font = P.FONT_PAIRINGS[profile.visual.fontPairing] || P.FONT_PAIRINGS['friendly-sans'];
+    const pad = getPaddingScale(profile.visual.density);
+    const radius = profile.visual.cornerRadius + 'px';
+    const isBw = photocopyMode || profile.handouts.printMode === 'bw-photocopy';
+    const pageBg = profile.handouts.printMode === 'full-color' ? pal.background : '#FFFFFF';
+    const borderCss = getBorderCss(profile.visual.borderStyle, pal.primary);
+
+    let headerHtml = '';
+    if (profile.handouts.headerStyle === 'banner-bar') {
+      headerHtml =
+        '<div style="background:' + pal.primary + ';color:#FFFFFF;padding:12px 16px;border-radius:' + radius + ';margin-bottom:12px;">' +
+        '<div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;opacity:0.9;">' +
+        esc(profile.meta.subjectArea) + ' · Grade ' + esc(profile.meta.gradeBand) +
+        '</div>' +
+        '<div style="font-family:' + font.heading + ';font-size:19px;font-weight:700;margin-top:2px;">' +
+        getHandoutTitle(subType) +
+        '</div></div>';
+    } else if (profile.handouts.headerStyle === 'pill-badge') {
+      headerHtml =
+        '<div style="margin-bottom:12px;">' +
+        '<span style="display:inline-block;background:' + pal.secondary + '22;color:' + pal.secondary + ';border:1px solid ' + pal.secondary + ';padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;">' +
+        esc(profile.meta.subjectArea) + ' · Grade ' + esc(profile.meta.gradeBand) +
+        '</span>' +
+        '<div style="font-family:' + font.heading + ';font-size:20px;font-weight:800;color:' + pal.primary + ';margin-top:6px;">' +
+        getHandoutTitle(subType) +
+        '</div></div>';
+    } else {
+      headerHtml =
+        '<div style="border-bottom:2px solid ' + pal.primary + ';padding-bottom:8px;margin-bottom:12px;">' +
+        '<div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:' + pal.mutedText + ';">' +
+        esc(profile.meta.subjectArea) + ' · Grade ' + esc(profile.meta.gradeBand) +
+        '</div>' +
+        '<div style="font-family:' + font.heading + ';font-size:20px;font-weight:700;color:' + pal.text + ';margin-top:2px;">' +
+        getHandoutTitle(subType) +
+        '</div></div>';
+    }
+
+    const nameDateBar = profile.handouts.showNameDateBar
+      ? '<div style="display:flex;gap:14px;font-size:11px;color:' + pal.mutedText + ';margin-bottom:12px;padding-bottom:8px;border-bottom:1px dashed #cbd5e1;">' +
+        '<span style="flex:2;"><strong>Name:</strong> ____________________</span>' +
+        '<span style="flex:1;"><strong>Date:</strong> __________</span>' +
+        '<span style="flex:1;"><strong>Block:</strong> _____</span>' +
+        '</div>'
+      : '';
+
+    const learningTarget = profile.handouts.showLearningTarget
+      ? '<div style="' +
+        (profile.handouts.calloutStyle === 'left-accent'
+          ? 'border-left:4px solid ' + pal.secondary + ';background:' + pal.surface + ';padding:9px 12px;border-radius:4px;'
+          : 'border:' + borderCss + ';background:' + pal.surface + ';padding:9px 12px;border-radius:' + radius + ';') +
+        'margin-bottom:14px;font-size:12px;">' +
+        '<strong style="color:' + pal.primary + ';">Learning Target:</strong> I can explain how energy moves through a local Alberta ecosystem and justify my reasoning with evidence.' +
+        '</div>'
+      : '';
+
+    let bodyHtml = '';
+    if (subType === 'lab-sheet') {
+      bodyHtml =
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">' +
+        '<div style="border:' + borderCss + ';border-radius:' + radius + ';padding:10px;background:' + pal.surface + '66;">' +
+        '<div style="font-weight:700;color:' + pal.primary + ';font-size:12px;">1. Hypothesis</div>' +
+        '<div style="font-size:11px;color:' + pal.mutedText + ';margin-top:4px;">If we change the angle of the ramp, then...</div>' +
+        renderAnswerSpace(profile.handouts.answerSpaceStyle, pal.primary) +
+        '</div>' +
+        '<div style="border:' + borderCss + ';border-radius:' + radius + ';padding:10px;">' +
+        '<div style="font-weight:700;color:' + pal.primary + ';font-size:12px;">2. Trial Data Table</div>' +
+        '<table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:11px;">' +
+        '<tr style="background:' + pal.surface + ';"><th style="border:1px solid #cbd5e1;padding:4px;">Trial</th><th style="border:1px solid #cbd5e1;padding:4px;">Angle</th><th style="border:1px solid #cbd5e1;padding:4px;">Distance (cm)</th></tr>' +
+        '<tr><td style="border:1px solid #cbd5e1;padding:5px;">1</td><td style="border:1px solid #cbd5e1;padding:5px;">15°</td><td style="border:1px solid #cbd5e1;padding:5px;"></td></tr>' +
+        '<tr><td style="border:1px solid #cbd5e1;padding:5px;">2</td><td style="border:1px solid #cbd5e1;padding:5px;">30°</td><td style="border:1px solid #cbd5e1;padding:5px;"></td></tr>' +
+        '</table></div></div>';
+    } else if (subType === 'exit-ticket') {
+      bodyHtml =
+        '<div style="border:' + borderCss + ';border-radius:' + radius + ';padding:' + pad.card + ';margin-bottom:12px;">' +
+        '<div style="font-weight:700;color:' + pal.primary + ';font-size:13px;">Quick Check (3 minutes)</div>' +
+        '<p style="margin:6px 0 0;font-size:12px;">In your own words, explain one connection you noticed in today\'s lesson and give one example.</p>' +
+        renderAnswerSpace(profile.handouts.answerSpaceStyle, pal.primary) +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;background:' + pal.surface + ';padding:9px 12px;border-radius:' + radius + ';font-size:11px;">' +
+        '<strong>Confidence Check:</strong>' +
+        '<span>☐ Got it!</span><span>☐ Almost there</span><span>☐ Let\'s review</span>' +
+        '</div>';
+    } else if (subType === 'practice-worksheet') {
+      bodyHtml =
+        '<div style="background:' + pal.surface + ';border-left:4px solid ' + pal.accent + ';padding:10px 12px;border-radius:4px;margin-bottom:12px;font-size:12px;">' +
+        '<strong style="color:' + pal.accent + ';">Worked Example:</strong> Solve <code style="font-family:' + font.mono + ';">3x + 4 = 19</code> → subtract 4 → <code style="font-family:' + font.mono + ';">3x = 15</code> → <code style="font-family:' + font.mono + ';">x = 5</code>.' +
+        '</div>' +
+        '<div style="font-weight:700;color:' + pal.primary + ';font-size:13px;margin-bottom:4px;">Practice Problems</div>' +
+        '<div style="font-size:12px;margin-bottom:6px;"><strong>1.</strong> Solve <code style="font-family:' + font.mono + ';">2x + 7 = 21</code> and show each step clearly:</div>' +
+        renderAnswerSpace(profile.handouts.answerSpaceStyle, pal.primary) +
+        '<div style="font-size:12px;margin-top:12px;"><strong>2.</strong> Explain how you can verify your solution is correct:</div>' +
+        renderAnswerSpace('lined', pal.primary);
+    } else {
+      bodyHtml =
+        '<div style="display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-bottom:12px;">' +
+        '<div style="background:' + pal.surface + ';padding:10px;border-radius:' + radius + ';border:' + borderCss + ';">' +
+        '<div style="font-weight:700;color:' + pal.primary + ';font-size:12px;margin-bottom:6px;">Key Terms</div>' +
+        '<div style="font-size:11px;line-height:1.6;">• Producer<br>• Consumer<br>• Energy Pyramid<br>• Decomposer</div>' +
+        '</div>' +
+        '<div>' +
+        '<div style="font-weight:700;color:' + pal.primary + ';font-size:13px;">Core Notes</div>' +
+        '<p style="font-size:12px;margin:4px 0 6px;">Every food chain begins with energy from the <strong>___________</strong>, captured by producers during photosynthesis.</p>' +
+        renderAnswerSpace(profile.handouts.answerSpaceStyle, pal.primary) +
+        '</div></div>';
+    }
+
+    return (
+      '<div class="preview-paper" style="' +
+      'background:' + pageBg + ';color:' + pal.text + ';font-family:' + font.body + ';' +
+      'font-size:' + Math.max(12, profile.visual.baseFontSize - 2) + 'px;line-height:' + profile.visual.lineHeight + ';' +
+      'padding:' + pad.page + ';border-radius:8px;border:1px solid #cbd5e1;' +
+      'box-shadow:0 10px 28px rgba(15,23,42,0.12);' +
+      (isBw ? 'filter:grayscale(100%) contrast(1.15);' : '') +
+      '">' +
+      headerHtml +
+      nameDateBar +
+      learningTarget +
+      bodyHtml +
+      '<div style="margin-top:14px;padding-top:8px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:10px;color:' + pal.mutedText + ';">' +
+      '<span>' + esc(profile.meta.skillName) + '</span>' +
+      '<span>' + (profile.handouts.paperSize === 'legal' ? '8.5 × 14 in' : '8.5 × 11 in Letter') + ' · ' + esc(profile.handouts.printMode) + '</span>' +
+      '</div></div>'
+    );
+  }
+
+  function getHandoutTitle(subType) {
+    const map = {
+      'guided-notes': 'Unit 3: Energy Flow — Guided Notes',
+      'practice-worksheet': 'Linear Equations — Scaffolded Practice',
+      'lab-sheet': 'Ramp Angle & Momentum — Inquiry Lab',
+      'exit-ticket': 'Today\'s Exit Ticket',
+    };
+    return map[subType] || map['guided-notes'];
+  }
+
+  function renderSlidePreview(profile, subType) {
+    const P = global.StudioPresets;
+    const pal = profile.visual.palette;
+    const font = P.FONT_PAIRINGS[profile.visual.fontPairing] || P.FONT_PAIRINGS['friendly-sans'];
+    const radius = profile.visual.cornerRadius + 'px';
+    const isDark = profile.slides.polarity === 'dark';
+    const isWarm = profile.slides.polarity === 'warm';
+
+    const bg = isDark ? '#0F172A' : isWarm ? pal.background : '#FFFFFF';
+    const surface = isDark ? '#1E293B' : pal.surface;
+    const text = isDark ? '#F8FAFC' : pal.text;
+    const muted = isDark ? '#94A3B8' : pal.mutedText;
+    const accentHead = isDark ? '#38BDF8' : pal.primary;
+    const contrast = P.computeContrastRatio(text, bg);
+    const aspectStyle = profile.slides.aspectRatio === '4:3' ? 'aspect-ratio:4/3;' : 'aspect-ratio:16/9;';
+    const scaledBodyPx = Math.round(profile.slides.minBodyPt * 0.52);
+
+    const bullets = [
+      'Start with one clear anchor idea per slide',
+      'Keep points short so students listen instead of copying walls of text',
+      'Pair key concepts with a clean visual or worked step',
+      'Use consistent color cues for vocabulary and student actions',
+      'Leave breathing room around every block',
+      'Split dense topics across two slides',
+    ].slice(0, profile.slides.maxBulletsPerSlide);
+
+    let slideContent = '';
+    if (subType === 'worked-example') {
+      slideContent =
+        '<div style="display:grid;grid-template-columns:1.1fr 1fr;gap:14px;flex:1;align-items:center;">' +
+        '<div style="background:' + surface + ';padding:14px;border-radius:' + radius + ';border-left:5px solid ' + accentHead + ';">' +
+        '<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:' + accentHead + ';">Worked Example</div>' +
+        '<div style="font-family:' + font.mono + ';font-size:' + (scaledBodyPx + 2) + 'px;font-weight:700;margin:8px 0;">3(x + 2) = 21</div>' +
+        '<div style="font-size:' + Math.max(12, scaledBodyPx - 2) + 'px;color:' + muted + ';">Step 1: Divide both sides by 3<br>Step 2: Subtract 2 from both sides</div>' +
+        '</div>' +
+        '<div style="padding:12px;border:2px dashed ' + pal.secondary + ';border-radius:' + radius + ';">' +
+        '<div style="font-weight:700;color:' + pal.secondary + ';font-size:12px;">Watch Out!</div>' +
+        '<div style="font-size:' + Math.max(12, scaledBodyPx - 2) + 'px;margin-top:4px;">Check your answer by substituting <strong>x = 5</strong> back into the original equation.</div>' +
+        '</div></div>';
+    } else if (subType === 'group-activity') {
+      slideContent =
+        '<div style="display:flex;flex-direction:column;gap:12px;flex:1;justify-content:center;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+        '<div style="font-family:' + font.heading + ';font-size:22px;font-weight:800;color:' + accentHead + ';">Think · Pair · Share</div>' +
+        (profile.slides.interactiveCues
+          ? '<span style="background:' + pal.accent + ';color:#FFFFFF;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;">⏱ 4 Minutes</span>'
+          : '') +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">' +
+        ['1. Think Silently', '2. Pair & Compare', '3. Share Out'].map(function (step, idx) {
+          return (
+            '<div style="background:' + surface + ';padding:12px;border-radius:' + radius + ';border-top:4px solid ' + (idx === 1 ? pal.secondary : accentHead) + ';">' +
+            '<div style="font-weight:700;font-size:13px;">' + step + '</div>' +
+            '<div style="font-size:11px;color:' + muted + ';margin-top:4px;">Jot one claim and one piece of evidence.</div>' +
+            '</div>'
+          );
+        }).join('') +
+        '</div></div>';
+    } else {
+      slideContent =
+        '<div style="display:grid;grid-template-columns:' + (profile.slides.layoutPreference === 'single-big-idea' ? '1fr' : '1.35fr 1fr') + ';gap:16px;flex:1;align-items:center;">' +
+        '<div>' +
+        '<div style="font-family:' + font.heading + ';font-size:23px;font-weight:800;color:' + accentHead + ';line-height:1.15;margin-bottom:10px;">' +
+        (subType === 'lesson-hook' ? 'Warm-Up: What Do You Notice?' : 'How Ecosystems Transfer Energy') +
+        '</div>' +
+        '<ul style="margin:0;padding-left:18px;font-size:' + scaledBodyPx + 'px;line-height:1.45;">' +
+        bullets.map(function (b) { return '<li style="margin-bottom:5px;">' + esc(b) + '</li>'; }).join('') +
+        '</ul></div>' +
+        (profile.slides.layoutPreference === 'single-big-idea'
+          ? ''
+          : '<div style="background:' + surface + ';border-radius:' + radius + ';padding:16px;text-align:center;border:1px solid ' + accentHead + '33;">' +
+            '<div style="font-size:28px;">☀️ → 🌱 → 🐇</div>' +
+            '<div style="font-size:12px;font-weight:700;color:' + accentHead + ';margin-top:8px;">Anchor Visual Zone</div>' +
+            '<div style="font-size:11px;color:' + muted + ';margin-top:4px;">Diagram or photo paired with max ' + profile.slides.maxBulletsPerSlide + ' bullets</div>' +
+            '</div>') +
+        '</div>';
+    }
+
+    const legibilityOk = profile.slides.minBodyPt >= 24 && contrast >= 4.5;
+
+    return (
+      '<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+      '<span class="pill-badge ' + (legibilityOk ? 'pill-pass' : 'pill-warn') + '">' +
+      (legibilityOk ? '✓ Back-of-Room Ready' : '⚠ Check Legibility') +
+      ' (' + profile.slides.minBodyPt + 'pt · ' + contrast.toFixed(1) + ':1)' +
+      '</span>' +
+      '<span class="pill-badge pill-neutral">Max ' + profile.slides.maxBulletsPerSlide + ' bullets · ' + esc(profile.slides.aspectRatio) + '</span>' +
+      '</div>' +
+      '<div style="' + aspectStyle + 'width:100%;background:' + bg + ';color:' + text + ';font-family:' + font.body + ';' +
+      'border-radius:10px;padding:20px 24px;display:flex;flex-direction:column;justify-content:space-between;' +
+      'border:1px solid #cbd5e1;box-shadow:0 12px 28px rgba(15,23,42,0.14);box-sizing:border-box;">' +
+      slideContent +
+      '<div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid ' + muted + '33;font-size:11px;color:' + muted + ';">' +
+      '<span>' + (profile.slides.showLearningGoalFooter ? 'Goal: Explain energy transfer with evidence' : '') + '</span>' +
+      '<span>' + (profile.slides.showSlideNumber ? 'Slide 3 / 12' : '') + '</span>' +
+      '</div></div>'
+    );
+  }
+
+  function renderWebsitePreview(profile, subType, mobileMode) {
+    const P = global.StudioPresets;
+    const pal = profile.visual.palette;
+    const font = P.FONT_PAIRINGS[profile.visual.fontPairing] || P.FONT_PAIRINGS['friendly-sans'];
+    const radius = profile.visual.cornerRadius + 'px';
+    const borderCss = getBorderCss(profile.visual.borderStyle, pal.primary);
+    const shadowCss = getShadowCss(profile.visual.elevation, pal.text);
+    const pad = getPaddingScale(profile.visual.density);
+
+    const frameStyle = mobileMode ? 'max-width:390px;margin:0 auto;' : 'width:100%;';
+
+    const navHtml =
+      profile.websites.navStyle === 'top'
+        ? '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:' + pal.surface + ';border-bottom:1px solid ' + pal.primary + '22;">' +
+          '<strong style="font-family:' + font.heading + ';color:' + pal.primary + ';font-size:13px;">' + esc(profile.meta.subjectArea) + ' Hub</strong>' +
+          '<div style="display:flex;gap:10px;font-size:11px;color:' + pal.mutedText + ';"><span>Schedule</span><span>Lessons</span><span>Resources</span></div>' +
+          '</div>'
+        : '';
+
+    const heroHtml =
+      profile.websites.heroStyle === 'minimal-text'
+        ? '<div style="padding:14px 16px 8px;">' +
+          '<div style="font-size:10px;font-weight:700;text-transform:uppercase;color:' + pal.secondary + ';">Grade ' + esc(profile.meta.gradeBand) + '</div>' +
+          '<div style="font-family:' + font.heading + ';font-size:20px;font-weight:800;color:' + pal.text + ';">Unit 3: Ecosystems & Energy</div>' +
+          '</div>'
+        : '<div style="margin:12px 14px;padding:16px;border-radius:' + radius + ';background:' + pal.primary + ';color:#FFFFFF;">' +
+          '<div style="font-size:10px;text-transform:uppercase;opacity:0.85;">Grade ' + esc(profile.meta.gradeBand) + ' · ' + esc(subType) + '</div>' +
+          '<div style="font-family:' + font.heading + ';font-size:19px;font-weight:800;margin-top:3px;">Unit 3: Ecosystems & Energy</div>' +
+          '<div style="font-size:11px;opacity:0.9;margin-top:4px;">All weekly lessons, handouts, and study checks in one Chromebook-friendly spot.</div>' +
+          '</div>';
+
+    const cardsGrid = mobileMode ? '1fr' : '1fr 1fr';
+    const contentHtml =
+      '<div style="padding:8px 14px 16px;display:grid;grid-template-columns:' + cardsGrid + ';gap:' + pad.gap + ';">' +
+      '<div style="background:' + pal.surface + ';padding:' + pad.card + ';border-radius:' + radius + ';border:' + borderCss + ';box-shadow:' + shadowCss + ';">' +
+      '<div style="font-size:10px;font-weight:700;color:' + pal.secondary + ';text-transform:uppercase;">This Week</div>' +
+      '<div style="font-family:' + font.heading + ';font-weight:700;font-size:14px;margin-top:3px;">Lesson 3.2: Food Webs</div>' +
+      '<p style="font-size:11px;color:' + pal.mutedText + ';margin:5px 0 0;">Read the inquiry guide and complete the 5-minute check-in.</p>' +
+      '</div>' +
+      '<div style="background:#FFFFFF;padding:' + pad.card + ';border-radius:' + radius + ';border:' + borderCss + ';box-shadow:' + shadowCss + ';">' +
+      '<div style="font-size:10px;font-weight:700;color:' + pal.accent + ';text-transform:uppercase;">' + (profile.websites.includeSelfCheckCards ? 'Self-Check Card' : 'Assignment') + '</div>' +
+      '<div style="font-family:' + font.heading + ';font-weight:700;font-size:14px;margin-top:3px;">Quick Concept Check</div>' +
+      '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">' +
+      '<span style="background:' + pal.primary + ';color:#FFFFFF;padding:4px 10px;border-radius:' + radius + ';font-size:11px;font-weight:600;">Start Check</span>' +
+      (profile.websites.includePrintButton
+        ? '<span style="border:1px solid ' + pal.primary + ';color:' + pal.primary + ';padding:4px 10px;border-radius:' + radius + ';font-size:11px;font-weight:600;">Print Page</span>'
+        : '') +
+      '</div></div></div>';
+
+    return (
+      '<div style="' + frameStyle + 'background:' + pal.background + ';color:' + pal.text + ';font-family:' + font.body + ';' +
+      'border-radius:10px;border:1px solid #cbd5e1;overflow:hidden;box-shadow:0 12px 28px rgba(15,23,42,0.12);">' +
+      '<div style="background:#e2e8f0;padding:6px 10px;display:flex;align-items:center;gap:6px;font-size:10px;color:#475569;">' +
+      '<span style="width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block;"></span>' +
+      '<span style="width:8px;height:8px;border-radius:50%;background:#f59e0b;display:inline-block;"></span>' +
+      '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;"></span>' +
+      '<span style="background:#ffffff;padding:2px 8px;border-radius:4px;margin-left:6px;flex:1;">classroom.sd76.ab.ca/' + esc(profile.meta.skillSlug) + '</span>' +
+      '</div>' +
+      navHtml +
+      (profile.websites.navStyle === 'sidebar' && !mobileMode
+        ? '<div style="display:grid;grid-template-columns:120px 1fr;">' +
+          '<div style="background:' + pal.surface + ';padding:12px;border-right:1px solid ' + pal.primary + '22;font-size:11px;display:flex;flex-direction:column;gap:8px;">' +
+          '<strong style="color:' + pal.primary + ';">Modules</strong><span>1. Intro</span><span>2. Labs</span><span>3. Review</span></div>' +
+          '<div>' + heroHtml + contentHtml + '</div></div>'
+        : heroHtml + contentHtml) +
+      '</div>'
+    );
+  }
+
+  global.StudioPreview = {
+    renderHandoutPreview: renderHandoutPreview,
+    renderSlidePreview: renderSlidePreview,
+    renderWebsitePreview: renderWebsitePreview,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>

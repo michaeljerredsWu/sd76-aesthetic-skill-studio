@@ -1,0 +1,1035 @@
+<script>
+(function () {
+  'use strict';
+
+  const P = window.StudioPresets;
+  const Gen = window.StudioSkillGenerator;
+  const Prev = window.StudioPreview;
+
+  const LS_KEY_API = 'sd76_studio_gemini_byok';
+  const LS_KEY_LOCAL_SAVED = 'sd76_studio_local_saved_skills';
+
+  const state = {
+    profile: P.getDefaultProfile(),
+    activeStep: 0,
+    activePreview: 'handout',
+    handoutSubType: 'guided-notes',
+    slideSubType: 'direct-instruction',
+    websiteSubType: 'unit-hub',
+    photocopyMode: false,
+    mobileWebMode: false,
+    userContext: { email: '', displayName: 'Teacher', domain: 'sd76.ab.ca', isAppsScript: false },
+    pendingGeminiImage: null,
+    pendingGeminiPatch: null,
+  };
+
+  function hasGasBackend() {
+    return typeof google !== 'undefined' && google.script && google.script.run;
+  }
+
+  function showToast(html, durationMs) {
+    const el = document.getElementById('toast');
+    el.innerHTML = html;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(function () {
+      el.classList.remove('show');
+    }, durationMs || 3600);
+  }
+
+  function esc(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function applyPreset(presetId) {
+    const found = P.PRESETS.find(function (item) { return item.id === presetId; });
+    if (!found) return;
+    const prevTeacher = state.profile.meta.teacherName;
+    state.profile = P.deepClone(found.profile);
+    if (prevTeacher && prevTeacher !== 'Teacher') {
+      state.profile.meta.teacherName = prevTeacher;
+    }
+    renderAll();
+    showToast('Loaded preset: <strong>' + esc(found.name) + '</strong>');
+  }
+
+  function renderStep0() {
+    const m = state.profile.meta;
+    const per = state.profile.personality;
+    const acc = per.accessibility;
+
+    return (
+      '<div class="section-block">' +
+      '<div class="section-title">Quick Starter Presets</div>' +
+      '<div class="preset-strip">' +
+      P.PRESETS.map(function (preset) {
+        const pal = preset.profile.visual.palette;
+        return (
+          '<button type="button" class="preset-card" data-preset="' + preset.id + '">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+          '<strong style="font-size:12px;">' + esc(preset.name) + '</strong>' +
+          '<span style="font-size:10px;color:#64748b;">' + esc(preset.badge) + '</span>' +
+          '</div>' +
+          '<div class="preset-swatches">' +
+          [pal.primary, pal.secondary, pal.accent, pal.surface, pal.text].map(function (hex) {
+            return '<span class="swatch-dot" style="background:' + hex + ';"></span>';
+          }).join('') +
+          '</div></button>'
+        );
+      }).join('') +
+      '</div></div>' +
+
+      '<div class="section-block">' +
+      '<div class="section-title">1. Skill Identity &amp; Classroom Context</div>' +
+      '<div class="field">' +
+      '<label for="fSkillName">Skill Name</label>' +
+      '<input type="text" id="fSkillName" value="' + esc(m.skillName) + '" placeholder="e.g., Ms. Patel Grade 5 Studio" />' +
+      '</div>' +
+      '<div class="two-col">' +
+      '<div class="field"><label for="fSkillSlug">Skill Folder Slug <span class="field-hint">kebab-case</span></label>' +
+      '<input type="text" id="fSkillSlug" value="' + esc(m.skillSlug) + '" /></div>' +
+      '<div class="field"><label for="fTeacherName">Teacher / Team Name</label>' +
+      '<input type="text" id="fTeacherName" value="' + esc(m.teacherName) + '" /></div>' +
+      '</div>' +
+      '<div class="two-col">' +
+      '<div class="field"><label for="fGradeBand">Grade Band</label>' +
+      '<select id="fGradeBand">' +
+      ['K-2', '3-5', '6-8', '9-12', 'General'].map(function (g) {
+        return '<option value="' + g + '"' + (m.gradeBand === g ? ' selected' : '') + '>Grade ' + g + '</option>';
+      }).join('') +
+      '</select></div>' +
+      '<div class="field"><label for="fSubjectArea">Subject Focus</label>' +
+      '<input type="text" id="fSubjectArea" value="' + esc(m.subjectArea) + '" placeholder="e.g., Math & Science" /></div>' +
+      '</div>' +
+      '<div class="field"><label for="fSummary">One-Sentence Style Goal</label>' +
+      '<input type="text" id="fSummary" value="' + esc(m.summary) + '" /></div>' +
+      '</div>' +
+
+      '<div class="section-block">' +
+      '<div class="section-title">2. Aesthetic Mood &amp; Voice</div>' +
+      '<div class="archetype-grid" style="margin-bottom:14px;">' +
+      P.ARCHETYPES.map(function (a) {
+        return (
+          '<button type="button" class="choice-card ' + (per.archetype === a.id ? 'selected' : '') + '" data-archetype="' + a.id + '">' +
+          '<div style="font-size:13px;font-weight:700;">' + a.emoji + ' ' + esc(a.label) + '</div>' +
+          '<div style="font-size:11px;color:#64748b;margin-top:3px;">' + esc(a.tagline) + '</div>' +
+          '</button>'
+        );
+      }).join('') +
+      '</div>' +
+      '<div class="field"><label><span>Tone: Conversational ↔ Academic</span><span>' + per.formality + '/5</span></label>' +
+      '<input type="range" id="rFormality" min="1" max="5" value="' + per.formality + '" /></div>' +
+      '<div class="field"><label><span>Scaffolding: Open-Ended ↔ Step-by-Step</span><span>' + per.scaffolding + '/5</span></label>' +
+      '<input type="range" id="rScaffolding" min="1" max="5" value="' + per.scaffolding + '" /></div>' +
+      '<div class="field"><label><span>Visual Energy: Calm ↔ Expressive</span><span>' + per.visualEnergy + '/5</span></label>' +
+      '<input type="range" id="rVisualEnergy" min="1" max="5" value="' + per.visualEnergy + '" /></div>' +
+      '</div>' +
+
+      '<div class="section-block">' +
+      '<div class="section-title">3. Accessibility &amp; UDL Defaults</div>' +
+      '<div class="checkbox-grid">' +
+      renderToggleRow('accDyslexia', acc.dyslexiaFriendly, 'Dyslexia-friendly spacing & left-aligned body text') +
+      renderToggleRow('accContrast', acc.highContrast, 'Enforce strict WCAG AAA high contrast where possible') +
+      renderToggleRow('accClutter', acc.reducedClutter, 'Reduced visual clutter (ADHD/UDL chunking)') +
+      renderToggleRow('accInkSaver', acc.inkSaverDefault, 'Print & school-photocopier ink-saver default') +
+      '</div></div>'
+    );
+  }
+
+  function renderStep1() {
+    const v = state.profile.visual;
+    const pal = v.palette;
+    const textBg = P.getContrastGrade(P.computeContrastRatio(pal.text, pal.background));
+    const textSurf = P.getContrastGrade(P.computeContrastRatio(pal.text, pal.surface));
+    const priWhite = P.getContrastGrade(P.computeContrastRatio(pal.primary, '#FFFFFF'));
+
+    const colorFields = [
+      ['primary', 'Primary Brand'],
+      ['secondary', 'Secondary'],
+      ['accent', 'Accent / Callout'],
+      ['background', 'Page Background'],
+      ['surface', 'Card Surface'],
+      ['text', 'Main Ink Text'],
+      ['mutedText', 'Muted Caption'],
+    ];
+
+    return (
+      '<div class="section-block">' +
+      '<div class="section-title">Color Palette &amp; Live WCAG Contrast</div>' +
+      '<div class="color-grid">' +
+      colorFields.map(function (entry) {
+        const key = entry[0];
+        return (
+          '<label class="color-item">' +
+          '<input type="color" data-color-key="' + key + '" value="' + pal[key] + '" />' +
+          '<div><div style="font-weight:700;">' + entry[1] + '</div>' +
+          '<div style="font-size:11px;color:#64748b;font-family:monospace;">' + pal[key] + '</div></div>' +
+          '</label>'
+        );
+      }).join('') +
+      '</div>' +
+      '<div class="contrast-bar">' +
+      '<span class="pill-badge ' + (textBg.pass ? 'pill-pass' : 'pill-warn') + '">Ink / Page: ' + textBg.label + '</span>' +
+      '<span class="pill-badge ' + (textSurf.pass ? 'pill-pass' : 'pill-warn') + '">Ink / Card: ' + textSurf.label + '</span>' +
+      '<span class="pill-badge ' + (priWhite.pass ? 'pill-pass' : 'pill-warn') + '">White on Primary: ' + priWhite.label + '</span>' +
+      '</div></div>' +
+
+      '<div class="section-block">' +
+      '<div class="section-title">Typography Pairing &amp; Scale</div>' +
+      '<div class="field"><label for="fFontPairing">Font Pairing</label>' +
+      '<select id="fFontPairing">' +
+      Object.keys(P.FONT_PAIRINGS).map(function (id) {
+        const fp = P.FONT_PAIRINGS[id];
+        return '<option value="' + id + '"' + (v.fontPairing === id ? ' selected' : '') + '>' + esc(fp.label) + ' — ' + esc(fp.description) + '</option>';
+      }).join('') +
+      '</select></div>' +
+      '<div class="two-col">' +
+      '<div class="field"><label><span>Base Size</span><span>' + v.baseFontSize + 'px</span></label>' +
+      '<input type="range" id="rBaseFontSize" min="13" max="18" value="' + v.baseFontSize + '" /></div>' +
+      '<div class="field"><label><span>Line Height</span><span>' + v.lineHeight + '</span></label>' +
+      '<input type="range" id="rLineHeight" min="1.35" max="1.8" step="0.05" value="' + v.lineHeight + '" /></div>' +
+      '</div></div>' +
+
+      '<div class="section-block">' +
+      '<div class="section-title">Shape, Borders &amp; Spacing Rhythm</div>' +
+      '<div class="field"><label><span>Corner Radius (Sharp ↔ Rounded)</span><span>' + v.cornerRadius + 'px</span></label>' +
+      '<input type="range" id="rCornerRadius" min="0" max="20" value="' + v.cornerRadius + '" /></div>' +
+      '<div class="two-col">' +
+      '<div class="field"><label for="fBorderStyle">Border Style</label>' +
+      '<select id="fBorderStyle">' +
+      [['none', 'Borderless'], ['hairline', 'Hairline (1px)'], ['crisp', 'Crisp (2px)'], ['dashed', 'Dashed / Tactile']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (v.borderStyle === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div>' +
+      '<div class="field"><label for="fElevation">Card Elevation</label>' +
+      '<select id="fElevation">' +
+      [['flat', 'Flat (Print-identical)'], ['subtle', 'Subtle Shadow'], ['offset', 'Playful Offset Shadow']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (v.elevation === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div></div>' +
+      '<div class="two-col">' +
+      '<div class="field"><label for="fDensity">Layout Density</label>' +
+      '<select id="fDensity">' +
+      [['compact', 'Compact'], ['balanced', 'Balanced'], ['airy', 'Airy / Spacious']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (v.density === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div>' +
+      '<div class="field"><label for="fIconStyle">Icon &amp; Visual Accents</label>' +
+      '<select id="fIconStyle">' +
+      [['minimal-line', 'Minimal Line Icons'], ['friendly-rounded', 'Friendly Rounded Icons'], ['emoji-accents', 'Emoji Signposts'], ['none', 'Text Only (No Icons)']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (v.iconStyle === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div></div></div>'
+    );
+  }
+
+  function renderStep2() {
+    const h = state.profile.handouts;
+    return (
+      '<div class="section-block">' +
+      '<div class="section-title">Handout Types Included in Skill</div>' +
+      '<div class="checkbox-grid">' +
+      P.HANDOUT_TYPES.map(function (t) {
+        const checked = h.enabledTypes.indexOf(t.id) !== -1;
+        return (
+          '<label class="checkbox-row">' +
+          '<input type="checkbox" data-handout-type="' + t.id + '"' + (checked ? ' checked' : '') + ' />' +
+          '<div><strong>' + esc(t.label) + '</strong><div class="field-hint">' + esc(t.desc) + '</div></div>' +
+          '</label>'
+        );
+      }).join('') +
+      '</div></div>' +
+
+      '<div class="section-block">' +
+      '<div class="section-title">Print &amp; Page Tuning</div>' +
+      '<div class="two-col">' +
+      '<div class="field"><label for="fPaperSize">Paper Size</label>' +
+      '<select id="fPaperSize">' +
+      '<option value="letter"' + (h.paperSize === 'letter' ? ' selected' : '') + '>Letter (8.5 × 11 in)</option>' +
+      '<option value="legal"' + (h.paperSize === 'legal' ? ' selected' : '') + '>Legal (8.5 × 14 in)</option>' +
+      '</select></div>' +
+      '<div class="field"><label for="fPrintMode">Print / Copier Mode</label>' +
+      '<select id="fPrintMode">' +
+      [['ink-saver', 'Ink-Saver (White Page + Accents)'], ['bw-photocopy', 'Strict B&W Photocopy-Ready'], ['full-color', 'Full Color']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (h.printMode === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div></div>' +
+
+      '<div class="two-col">' +
+      '<div class="field"><label for="fHeaderStyle">Header Style</label>' +
+      '<select id="fHeaderStyle">' +
+      [['banner-bar', 'Solid Color Banner'], ['clean-rule', 'Editorial Underline'], ['pill-badge', 'Pill Badge Header']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (h.headerStyle === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div>' +
+      '<div class="field"><label for="fAnswerSpace">Student Answer Space</label>' +
+      '<select id="fAnswerSpace">' +
+      [['lined', 'Writing Lines'], ['grid', 'Math / Dot Grid'], ['open-box', 'Bordered Box'], ['blank', 'Open Blank Space']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (h.answerSpaceStyle === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div></div>' +
+
+      '<div class="two-col">' +
+      '<div class="field"><label for="fCalloutStyle">Callout Box Style</label>' +
+      '<select id="fCalloutStyle">' +
+      [['left-accent', 'Left Accent Bar'], ['boxed-label', 'Full Bordered Box']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (h.calloutStyle === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div>' +
+      '<div class="field"><label for="fMargins">Page Margins</label>' +
+      '<select id="fMargins">' +
+      [['narrow', 'Narrow (0.5 in)'], ['standard', 'Standard (0.7 in)'], ['wide', 'Wide (0.9 in)']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (h.marginPreset === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div></div>' +
+
+      '<div class="checkbox-grid">' +
+      renderToggleRow('hNameDate', h.showNameDateBar, 'Include Name / Date / Block header strip') +
+      renderToggleRow('hLearningTarget', h.showLearningTarget, 'Include "Learning Target / I Can..." callout box') +
+      '</div></div>'
+    );
+  }
+
+  function renderStep3() {
+    const s = state.profile.slides;
+    return (
+      '<div class="section-block">' +
+      '<div class="section-title">Whiteboard Slide Types Included</div>' +
+      '<div class="checkbox-grid">' +
+      P.SLIDE_TYPES.map(function (t) {
+        const checked = s.enabledTypes.indexOf(t.id) !== -1;
+        return (
+          '<label class="checkbox-row">' +
+          '<input type="checkbox" data-slide-type="' + t.id + '"' + (checked ? ' checked' : '') + ' />' +
+          '<div><strong>' + esc(t.label) + '</strong><div class="field-hint">' + esc(t.desc) + '</div></div>' +
+          '</label>'
+        );
+      }).join('') +
+      '</div></div>' +
+
+      '<div class="section-block">' +
+      '<div class="section-title">Classroom Projection &amp; Readability</div>' +
+      '<div class="two-col">' +
+      '<div class="field"><label for="fAspectRatio">Aspect Ratio</label>' +
+      '<select id="fAspectRatio">' +
+      '<option value="16:9"' + (s.aspectRatio === '16:9' ? ' selected' : '') + '>16:9 Widescreen Board</option>' +
+      '<option value="4:3"' + (s.aspectRatio === '4:3' ? ' selected' : '') + '>4:3 Classic Projector</option>' +
+      '</select></div>' +
+      '<div class="field"><label for="fSlidePolarity">Canvas Theme</label>' +
+      '<select id="fSlidePolarity">' +
+      [['light', 'Bright White (Daylight Room)'], ['warm', 'Warm Cream (Low Glare)'], ['dark', 'Dark Slate (Low Light)']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (s.polarity === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div></div>' +
+
+      '<div class="field"><label><span>Minimum Body Font Size (Back-of-Room)</span><span>' + s.minBodyPt + 'pt</span></label>' +
+      '<input type="range" id="rMinBodyPt" min="20" max="38" step="2" value="' + s.minBodyPt + '" /></div>' +
+
+      '<div class="field"><label><span>Max Bullets per Slide (Cognitive Load Cap)</span><span>' + s.maxBulletsPerSlide + ' bullets</span></label>' +
+      '<input type="range" id="rMaxBullets" min="2" max="6" value="' + s.maxBulletsPerSlide + '" /></div>' +
+
+      '<div class="field"><label for="fSlideLayout">Preferred Content Layout</label>' +
+      '<select id="fSlideLayout">' +
+      [['split-visual', 'Split Text + Anchor Visual'], ['single-big-idea', 'Single Big Idea (Centered)'], ['two-column', 'Two-Column Compare / Steps']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (s.layoutPreference === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div>' +
+
+      '<div class="checkbox-grid">' +
+      renderToggleRow('sSlideNum', s.showSlideNumber, 'Show slide numbers in footer') +
+      renderToggleRow('sGoalFooter', s.showLearningGoalFooter, 'Show learning goal footer strip') +
+      renderToggleRow('sInteractiveCues', s.interactiveCues, 'Include visual timer & activity cues') +
+      '</div></div>'
+    );
+  }
+
+  function renderStep4() {
+    const w = state.profile.websites;
+    return (
+      '<div class="section-block">' +
+      '<div class="section-title">Classroom Website Types Included</div>' +
+      '<div class="checkbox-grid">' +
+      P.WEBSITE_TYPES.map(function (t) {
+        const checked = w.enabledTypes.indexOf(t.id) !== -1;
+        return (
+          '<label class="checkbox-row">' +
+          '<input type="checkbox" data-website-type="' + t.id + '"' + (checked ? ' checked' : '') + ' />' +
+          '<div><strong>' + esc(t.label) + '</strong><div class="field-hint">' + esc(t.desc) + '</div></div>' +
+          '</label>'
+        );
+      }).join('') +
+      '</div></div>' +
+
+      '<div class="section-block">' +
+      '<div class="section-title">Layout, Motion &amp; Chromebook Readiness</div>' +
+      '<div class="two-col">' +
+      '<div class="field"><label for="fNavStyle">Navigation Style</label>' +
+      '<select id="fNavStyle">' +
+      [['top', 'Top Navigation Bar'], ['sidebar', 'Left Module Sidebar'], ['minimal', 'Minimal Single-Page']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (w.navStyle === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div>' +
+      '<div class="field"><label for="fHeroStyle">Page Hero Header</label>' +
+      '<select id="fHeroStyle">' +
+      [['compact-banner', 'Compact Color Banner'], ['full-card', 'Full Rounded Card'], ['minimal-text', 'Minimal Text Heading']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (w.heroStyle === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div></div>' +
+
+      '<div class="field"><label for="fMotionLevel">Motion &amp; Micro-Interactions</label>' +
+      '<select id="fMotionLevel">' +
+      [['none', 'None (Zero Motion / Distraction-Free)'], ['subtle', 'Subtle Hover & Focus Transitions'], ['playful', 'Playful Tactile Bounces']].map(function (opt) {
+        return '<option value="' + opt[0] + '"' + (w.motionLevel === opt[0] ? ' selected' : '') + '>' + opt[1] + '</option>';
+      }).join('') +
+      '</select></div>' +
+
+      '<div class="checkbox-grid">' +
+      renderToggleRow('wChromebook', w.chromebookOptimized, 'Chromebook-first responsive rules (1366×768 & touch targets)') +
+      renderToggleRow('wPrintBtn', w.includePrintButton, 'Include "Print / Save PDF" button on pages') +
+      renderToggleRow('wSelfCheck', w.includeSelfCheckCards, 'Include interactive "Check Your Understanding" cards') +
+      '</div></div>'
+    );
+  }
+
+  function renderToggleRow(id, checked, label) {
+    return (
+      '<label class="checkbox-row">' +
+      '<input type="checkbox" id="' + id + '"' + (checked ? ' checked' : '') + ' />' +
+      '<span>' + esc(label) + '</span>' +
+      '</label>'
+    );
+  }
+
+  function renderStepPanel() {
+    const container = document.getElementById('stepContainer');
+    const renderers = [renderStep0, renderStep1, renderStep2, renderStep3, renderStep4];
+    container.innerHTML = renderers[state.activeStep]();
+
+    document.querySelectorAll('.step-tab').forEach(function (tab) {
+      tab.classList.toggle('active', parseInt(tab.dataset.step, 10) === state.activeStep);
+    });
+
+    document.getElementById('btnPrevStep').disabled = state.activeStep === 0;
+    document.getElementById('btnNextStep').textContent = state.activeStep === 4 ? 'Preview SKILL.md →' : 'Next →';
+
+    bindStepInputs();
+  }
+
+  function bindStepInputs() {
+    const p = state.profile;
+
+    document.querySelectorAll('[data-preset]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        applyPreset(btn.dataset.preset);
+      });
+    });
+
+    document.querySelectorAll('[data-archetype]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        p.personality.archetype = btn.dataset.archetype;
+        renderAll();
+      });
+    });
+
+    bindVal('fSkillName', function (val) {
+      p.meta.skillName = val;
+      p.meta.skillSlug = P.sanitizeSkillSlug(val);
+      const slugEl = document.getElementById('fSkillSlug');
+      if (slugEl) slugEl.value = p.meta.skillSlug;
+      renderPreview();
+    });
+    bindVal('fSkillSlug', function (val) { p.meta.skillSlug = P.sanitizeSkillSlug(val); renderPreview(); });
+    bindVal('fTeacherName', function (val) { p.meta.teacherName = val; renderPreview(); });
+    bindVal('fGradeBand', function (val) { p.meta.gradeBand = val; renderPreview(); });
+    bindVal('fSubjectArea', function (val) { p.meta.subjectArea = val; renderPreview(); });
+    bindVal('fSummary', function (val) { p.meta.summary = val; renderPreview(); });
+
+    bindVal('rFormality', function (val) { p.personality.formality = parseInt(val, 10); renderAll(); });
+    bindVal('rScaffolding', function (val) { p.personality.scaffolding = parseInt(val, 10); renderAll(); });
+    bindVal('rVisualEnergy', function (val) { p.personality.visualEnergy = parseInt(val, 10); renderAll(); });
+
+    bindCheck('accDyslexia', function (c) {
+      p.personality.accessibility.dyslexiaFriendly = c;
+      if (c) p.visual.fontPairing = 'accessible-lexend';
+      renderAll();
+    });
+    bindCheck('accContrast', function (c) { p.personality.accessibility.highContrast = c; renderPreview(); });
+    bindCheck('accClutter', function (c) { p.personality.accessibility.reducedClutter = c; renderPreview(); });
+    bindCheck('accInkSaver', function (c) {
+      p.personality.accessibility.inkSaverDefault = c;
+      if (c && p.handouts.printMode === 'full-color') p.handouts.printMode = 'ink-saver';
+      renderPreview();
+    });
+
+    document.querySelectorAll('[data-color-key]').forEach(function (input) {
+      input.addEventListener('input', function () {
+        p.visual.palette[input.dataset.colorKey] = input.value.toUpperCase();
+        renderAll();
+      });
+    });
+
+    bindVal('fFontPairing', function (val) { p.visual.fontPairing = val; renderPreview(); });
+    bindVal('rBaseFontSize', function (val) { p.visual.baseFontSize = parseInt(val, 10); renderAll(); });
+    bindVal('rLineHeight', function (val) { p.visual.lineHeight = parseFloat(val); renderAll(); });
+    bindVal('rCornerRadius', function (val) { p.visual.cornerRadius = parseInt(val, 10); renderAll(); });
+    bindVal('fBorderStyle', function (val) { p.visual.borderStyle = val; renderPreview(); });
+    bindVal('fElevation', function (val) { p.visual.elevation = val; renderPreview(); });
+    bindVal('fDensity', function (val) { p.visual.density = val; renderPreview(); });
+    bindVal('fIconStyle', function (val) { p.visual.iconStyle = val; renderPreview(); });
+
+    bindMultiCheck('[data-handout-type]', p.handouts.enabledTypes, 'handoutType');
+    bindVal('fPaperSize', function (val) { p.handouts.paperSize = val; renderPreview(); });
+    bindVal('fPrintMode', function (val) { p.handouts.printMode = val; renderPreview(); });
+    bindVal('fHeaderStyle', function (val) { p.handouts.headerStyle = val; renderPreview(); });
+    bindVal('fAnswerSpace', function (val) { p.handouts.answerSpaceStyle = val; renderPreview(); });
+    bindVal('fCalloutStyle', function (val) { p.handouts.calloutStyle = val; renderPreview(); });
+    bindVal('fMargins', function (val) { p.handouts.marginPreset = val; renderPreview(); });
+    bindCheck('hNameDate', function (c) { p.handouts.showNameDateBar = c; renderPreview(); });
+    bindCheck('hLearningTarget', function (c) { p.handouts.showLearningTarget = c; renderPreview(); });
+
+    bindMultiCheck('[data-slide-type]', p.slides.enabledTypes, 'slideType');
+    bindVal('fAspectRatio', function (val) { p.slides.aspectRatio = val; renderPreview(); });
+    bindVal('fSlidePolarity', function (val) { p.slides.polarity = val; renderPreview(); });
+    bindVal('rMinBodyPt', function (val) { p.slides.minBodyPt = parseInt(val, 10); renderAll(); });
+    bindVal('rMaxBullets', function (val) { p.slides.maxBulletsPerSlide = parseInt(val, 10); renderAll(); });
+    bindVal('fSlideLayout', function (val) { p.slides.layoutPreference = val; renderPreview(); });
+    bindCheck('sSlideNum', function (c) { p.slides.showSlideNumber = c; renderPreview(); });
+    bindCheck('sGoalFooter', function (c) { p.slides.showLearningGoalFooter = c; renderPreview(); });
+    bindCheck('sInteractiveCues', function (c) { p.slides.interactiveCues = c; renderPreview(); });
+
+    bindMultiCheck('[data-website-type]', p.websites.enabledTypes, 'websiteType');
+    bindVal('fNavStyle', function (val) { p.websites.navStyle = val; renderPreview(); });
+    bindVal('fHeroStyle', function (val) { p.websites.heroStyle = val; renderPreview(); });
+    bindVal('fMotionLevel', function (val) { p.websites.motionLevel = val; renderPreview(); });
+    bindCheck('wChromebook', function (c) { p.websites.chromebookOptimized = c; renderPreview(); });
+    bindCheck('wPrintBtn', function (c) { p.websites.includePrintButton = c; renderPreview(); });
+    bindCheck('wSelfCheck', function (c) { p.websites.includeSelfCheckCards = c; renderPreview(); });
+  }
+
+  function bindVal(id, fn) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', function () { fn(el.value); });
+    el.addEventListener('change', function () { fn(el.value); });
+  }
+
+  function bindCheck(id, fn) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', function () { fn(el.checked); });
+  }
+
+  function bindMultiCheck(selector, targetArr, dataKey) {
+    document.querySelectorAll(selector).forEach(function (box) {
+      box.addEventListener('change', function () {
+        const val = box.dataset[dataKey];
+        const idx = targetArr.indexOf(val);
+        if (box.checked && idx === -1) targetArr.push(val);
+        if (!box.checked && idx !== -1) targetArr.splice(idx, 1);
+        renderPreview();
+      });
+    });
+  }
+
+  function renderPreview() {
+    const subControls = document.getElementById('previewSubControls');
+    const output = document.getElementById('previewOutput');
+    const metaBadges = document.getElementById('previewMetaBadges');
+
+    document.querySelectorAll('.preview-tab').forEach(function (tab) {
+      tab.classList.toggle('active', tab.dataset.preview === state.activePreview);
+    });
+
+    const pal = state.profile.visual.palette;
+    const contrast = P.getContrastGrade(P.computeContrastRatio(pal.text, pal.background));
+    metaBadges.innerHTML =
+      '<span class="pill-badge ' + (contrast.pass ? 'pill-pass' : 'pill-warn') + '">' + contrast.label + '</span>';
+
+    if (state.activePreview === 'handout') {
+      subControls.innerHTML =
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+        [
+          ['guided-notes', 'Guided Notes'],
+          ['practice-worksheet', 'Practice Worksheet'],
+          ['lab-sheet', 'Lab Sheet'],
+          ['exit-ticket', 'Exit Ticket'],
+        ].map(function (opt) {
+          return (
+            '<button type="button" class="btn btn-sm ' + (state.handoutSubType === opt[0] ? 'btn-primary' : '') + '" data-hsub="' + opt[0] + '">' +
+            opt[1] + '</button>'
+          );
+        }).join('') +
+        '</div>' +
+        '<label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">' +
+        '<input type="checkbox" id="chkPhotocopy"' + (state.photocopyMode ? ' checked' : '') + ' /> B&amp;W Photocopy Simulator' +
+        '</label>';
+
+      output.innerHTML = Prev.renderHandoutPreview(state.profile, state.handoutSubType, state.photocopyMode);
+
+      subControls.querySelectorAll('[data-hsub]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.handoutSubType = btn.dataset.hsub;
+          renderPreview();
+        });
+      });
+      const chk = document.getElementById('chkPhotocopy');
+      if (chk) {
+        chk.addEventListener('change', function () {
+          state.photocopyMode = chk.checked;
+          renderPreview();
+        });
+      }
+    } else if (state.activePreview === 'slide') {
+      subControls.innerHTML =
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+        [
+          ['lesson-hook', 'Lesson Hook'],
+          ['direct-instruction', 'Concept Slide'],
+          ['worked-example', 'Worked Example'],
+          ['group-activity', 'Group Activity'],
+        ].map(function (opt) {
+          return (
+            '<button type="button" class="btn btn-sm ' + (state.slideSubType === opt[0] ? 'btn-primary' : '') + '" data-ssub="' + opt[0] + '">' +
+            opt[1] + '</button>'
+          );
+        }).join('') +
+        '</div>';
+
+      output.innerHTML = Prev.renderSlidePreview(state.profile, state.slideSubType);
+
+      subControls.querySelectorAll('[data-ssub]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.slideSubType = btn.dataset.ssub;
+          renderPreview();
+        });
+      });
+    } else if (state.activePreview === 'website') {
+      subControls.innerHTML =
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+        [
+          ['unit-hub', 'Unit Hub'],
+          ['study-guide', 'Study Guide'],
+          ['assignment-portal', 'Assignment Portal'],
+        ].map(function (opt) {
+          return (
+            '<button type="button" class="btn btn-sm ' + (state.websiteSubType === opt[0] ? 'btn-primary' : '') + '" data-wsub="' + opt[0] + '">' +
+            opt[1] + '</button>'
+          );
+        }).join('') +
+        '</div>' +
+        '<label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">' +
+        '<input type="checkbox" id="chkMobileWeb"' + (state.mobileWebMode ? ' checked' : '') + ' /> Tablet / Phone Width' +
+        '</label>';
+
+      output.innerHTML = Prev.renderWebsitePreview(state.profile, state.websiteSubType, state.mobileWebMode);
+
+      subControls.querySelectorAll('[data-wsub]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.websiteSubType = btn.dataset.wsub;
+          renderPreview();
+        });
+      });
+      const chkM = document.getElementById('chkMobileWeb');
+      if (chkM) {
+        chkM.addEventListener('change', function () {
+          state.mobileWebMode = chkM.checked;
+          renderPreview();
+        });
+      }
+    } else {
+      const md = Gen.generateSkillMarkdown(state.profile);
+      const words = md.trim().split(/\s+/).length;
+      subControls.innerHTML =
+        '<div style="font-size:12px;font-weight:600;color:#334155;">' +
+        '<code>skills/' + esc(P.sanitizeSkillSlug(state.profile.meta.skillSlug)) + '/SKILL.md</code> · ' + words + ' words' +
+        '</div>' +
+        '<span class="pill-badge pill-pass">✓ Valid YAML Frontmatter</span>';
+
+      output.innerHTML = '<pre class="skill-code-view">' + esc(md) + '</pre>';
+    }
+  }
+
+  function renderAll() {
+    renderStepPanel();
+    renderPreview();
+  }
+
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function saveToDrive() {
+    const md = Gen.generateSkillMarkdown(state.profile);
+    const slug = P.sanitizeSkillSlug(state.profile.meta.skillSlug || state.profile.meta.skillName);
+    const profileJson = JSON.stringify(state.profile, null, 2);
+
+    const btn = document.getElementById('btnSaveDrive');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    if (hasGasBackend()) {
+      google.script.run
+        .withSuccessHandler(function (res) {
+          btn.disabled = false;
+          btn.textContent = '☁ Save to Drive';
+          showToast(
+            'Saved <strong>' + esc(res.skillSlug) + '/SKILL.md</strong> to Drive! ' +
+            '<a href="' + esc(res.folderUrl) + '" target="_blank" rel="noopener">Open Folder ↗</a>',
+            6000
+          );
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          btn.textContent = '☁ Save to Drive';
+          showToast('Save failed: ' + esc(err && err.message ? err.message : err), 5000);
+        })
+        .saveSkillToDrive({ skillSlug: slug, skillMarkdown: md, profileJson: profileJson });
+    } else {
+      // Local preview fallback: save in browser localStorage
+      const saved = JSON.parse(localStorage.getItem(LS_KEY_LOCAL_SAVED) || '[]');
+      const filtered = saved.filter(function (item) { return item.skillSlug !== slug; });
+      filtered.unshift({
+        skillSlug: slug,
+        skillName: state.profile.meta.skillName,
+        updatedAt: new Date().toISOString(),
+        folderUrl: '',
+        profile: P.deepClone(state.profile),
+      });
+      localStorage.setItem(LS_KEY_LOCAL_SAVED, JSON.stringify(filtered.slice(0, 20)));
+      btn.disabled = false;
+      btn.textContent = '☁ Save to Drive';
+      showToast('Local Preview Mode: Saved <strong>' + esc(slug) + '</strong> to browser storage.');
+    }
+  }
+
+  function openSavedSkillsModal() {
+    const modal = document.getElementById('savedModal');
+    const container = document.getElementById('savedListContainer');
+    modal.classList.add('open');
+    container.innerHTML = 'Loading saved skills...';
+
+    function renderItems(items) {
+      if (!items || items.length === 0) {
+        container.innerHTML = '<p>No saved aesthetic skills yet. Click <strong>Save to Drive</strong> to store your first one!</p>';
+        return;
+      }
+      container.innerHTML = items.map(function (item, idx) {
+        return (
+          '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;">' +
+          '<div><strong>' + esc(item.skillName) + '</strong>' +
+          '<div style="font-size:11px;color:#64748b;">' + esc(item.skillSlug) + ' · ' + new Date(item.updatedAt).toLocaleDateString() + '</div></div>' +
+          '<div style="display:flex;gap:6px;">' +
+          (item.folderUrl ? '<a class="btn btn-sm" href="' + esc(item.folderUrl) + '" target="_blank" rel="noopener">Drive ↗</a>' : '') +
+          '<button type="button" class="btn btn-sm btn-primary" data-load-saved="' + idx + '">Load</button>' +
+          '</div></div>'
+        );
+      }).join('');
+
+      container.querySelectorAll('[data-load-saved]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const picked = items[parseInt(btn.dataset.loadSaved, 10)];
+          if (picked && picked.profile) {
+            state.profile = P.deepClone(picked.profile);
+            renderAll();
+            modal.classList.remove('open');
+            showToast('Loaded <strong>' + esc(picked.skillName) + '</strong>');
+          }
+        });
+      });
+    }
+
+    if (hasGasBackend()) {
+      google.script.run
+        .withSuccessHandler(renderItems)
+        .withFailureHandler(function (err) {
+          container.innerHTML = '<p style="color:#dc2626;">Could not load saved skills: ' + esc(err.message || err) + '</p>';
+        })
+        .listSavedSkills();
+    } else {
+      const localItems = JSON.parse(localStorage.getItem(LS_KEY_LOCAL_SAVED) || '[]');
+      renderItems(localItems);
+    }
+  }
+
+  function runGeminiExtraction() {
+    const apiKeyInput = document.getElementById('geminiApiKeyInput');
+    const rememberBox = document.getElementById('geminiRememberKey');
+    const statusEl = document.getElementById('geminiStatus');
+    const resultBox = document.getElementById('geminiResultBox');
+    const applyBtn = document.getElementById('btnApplyGemini');
+    const runBtn = document.getElementById('btnRunGemini');
+
+    const apiKey = apiKeyInput.value.trim();
+    if (!apiKey) {
+      statusEl.innerHTML = '<span style="color:#dc2626;">Please enter your Gemini API key (BYOK).</span>';
+      return;
+    }
+    if (!state.pendingGeminiImage) {
+      statusEl.innerHTML = '<span style="color:#dc2626;">Please choose a PNG, JPEG, or WebP sample image first.</span>';
+      return;
+    }
+
+    if (rememberBox.checked) {
+      localStorage.setItem(LS_KEY_API, apiKey);
+    } else {
+      localStorage.removeItem(LS_KEY_API);
+    }
+
+    runBtn.disabled = true;
+    applyBtn.style.display = 'none';
+    resultBox.style.display = 'none';
+    statusEl.innerHTML = 'Analyzing sample image with Gemini 2.5 Flash...';
+
+    const payload = {
+      imageBase64: state.pendingGeminiImage.base64,
+      mimeType: state.pendingGeminiImage.mimeType,
+      artifactHint: document.getElementById('geminiArtifactHint').value,
+      apiKey: apiKey,
+    };
+
+    function handleSuccess(res) {
+      runBtn.disabled = false;
+      const validated = P.validateGeminiExtraction(res.extracted, state.profile);
+      state.pendingGeminiPatch = validated.patch;
+
+      const pal = validated.patch.palette;
+      statusEl.innerHTML = '<span style="color:#166534;font-weight:600;">✓ Extraction complete! Review and apply below.</span>';
+      resultBox.style.display = 'block';
+      resultBox.innerHTML =
+        '<div style="font-size:12px;margin-bottom:8px;"><strong>Observed Style:</strong> ' + esc(res.rationale || validated.rationale) + '</div>' +
+        '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;">' +
+        [pal.primary, pal.secondary, pal.accent, pal.background, pal.surface, pal.text].map(function (hex) {
+          return '<span title="' + hex + '" style="width:22px;height:22px;border-radius:6px;background:' + hex + ';border:1px solid #cbd5e1;display:inline-block;"></span>';
+        }).join('') +
+        '</div>' +
+        '<div style="font-size:11px;color:#475569;">Archetype: <strong>' + esc(validated.patch.archetype) + '</strong> · Font: <strong>' + esc(validated.patch.fontPairing) + '</strong> · Radius: <strong>' + validated.patch.cornerRadius + 'px</strong></div>' +
+        (validated.warnings.length
+          ? '<div style="font-size:11px;color:#92400e;margin-top:6px;">⚠ ' + esc(validated.warnings.join(' ')) + '</div>'
+          : '');
+      applyBtn.style.display = 'inline-flex';
+    }
+
+    function handleError(err) {
+      runBtn.disabled = false;
+      statusEl.innerHTML = '<span style="color:#dc2626;">Error: ' + esc(err && err.message ? err.message : err) + '</span>';
+    }
+
+    if (hasGasBackend()) {
+      google.script.run
+        .withSuccessHandler(handleSuccess)
+        .withFailureHandler(handleError)
+        .analyzeSampleWithGemini(payload);
+    } else {
+      // Local browser BYOK direct call to Gemini API
+      const prompt =
+        'Analyze this uploaded classroom sample (' + payload.artifactHint + ') and return ONLY strict JSON with keys: ' +
+        'rationale, archetype (calm-minimal|warm-approachable|playful-illustrated|editorial-academic|bold-high-contrast|nature-organic), ' +
+        'palette ({primary,secondary,accent,background,surface,text,mutedText} hex), ' +
+        'fontPairing (friendly-sans|clean-stem|editorial-serif|accessible-lexend|playful-display|swiss-minimal), ' +
+        'cornerRadius (0-20), borderStyle (none|hairline|crisp|dashed), elevation (flat|subtle|offset), ' +
+        'density (compact|balanced|airy), slidePolarity (light|dark|warm), formality (1-5), visualEnergy (1-5).';
+
+      fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': payload.apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: payload.mimeType, data: payload.imageBase64 } },
+            ],
+          }],
+          generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+        }),
+      })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, json: j }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error((res.json.error && res.json.error.message) || 'Gemini request failed.');
+          const text = res.json.candidates[0].content.parts[0].text.replace(/^```json\s*/i, '').replace(/\s*```$/, '').trim();
+          const parsed = JSON.parse(text);
+          handleSuccess({ extracted: parsed, rationale: parsed.rationale || '' });
+        })
+        .catch(handleError);
+    }
+  }
+
+  function applyPendingGeminiPatch() {
+    const patch = state.pendingGeminiPatch;
+    if (!patch) return;
+    state.profile.personality.archetype = patch.archetype;
+    state.profile.personality.formality = patch.formality;
+    state.profile.personality.visualEnergy = patch.visualEnergy;
+    state.profile.visual.palette = patch.palette;
+    state.profile.visual.fontPairing = patch.fontPairing;
+    state.profile.visual.cornerRadius = patch.cornerRadius;
+    state.profile.visual.borderStyle = patch.borderStyle;
+    state.profile.visual.elevation = patch.elevation;
+    state.profile.visual.density = patch.density;
+    state.profile.slides.polarity = patch.slidePolarity;
+
+    document.getElementById('geminiModal').classList.remove('open');
+    renderAll();
+    showToast('✨ Applied extracted aesthetic to Studio!');
+  }
+
+  function init() {
+    // Step navigation
+    document.querySelectorAll('.step-tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        state.activeStep = parseInt(tab.dataset.step, 10);
+        if (state.activeStep === 2) state.activePreview = 'handout';
+        if (state.activeStep === 3) state.activePreview = 'slide';
+        if (state.activeStep === 4) state.activePreview = 'website';
+        renderAll();
+      });
+    });
+
+    document.getElementById('btnPrevStep').addEventListener('click', function () {
+      if (state.activeStep > 0) {
+        state.activeStep -= 1;
+        renderStepPanel();
+      }
+    });
+
+    document.getElementById('btnNextStep').addEventListener('click', function () {
+      if (state.activeStep < 4) {
+        state.activeStep += 1;
+        if (state.activeStep === 2) state.activePreview = 'handout';
+        if (state.activeStep === 3) state.activePreview = 'slide';
+        if (state.activeStep === 4) state.activePreview = 'website';
+        renderAll();
+      } else {
+        state.activePreview = 'skill';
+        renderPreview();
+      }
+    });
+
+    // Preview tabs
+    document.querySelectorAll('.preview-tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        state.activePreview = tab.dataset.preview;
+        renderPreview();
+      });
+    });
+
+    // Copy & Download SKILL.md
+    document.getElementById('btnCopySkill').addEventListener('click', function () {
+      const md = Gen.generateSkillMarkdown(state.profile);
+      navigator.clipboard.writeText(md).then(function () {
+        showToast('📋 Copied <strong>SKILL.md</strong> to clipboard!');
+      }).catch(function () {
+        state.activePreview = 'skill';
+        renderPreview();
+        showToast('Opened SKILL.md tab so you can copy directly.');
+      });
+    });
+
+    document.getElementById('btnDownloadSkill').addEventListener('click', function () {
+      const md = Gen.generateSkillMarkdown(state.profile);
+      downloadFile('SKILL.md', md, 'text/markdown;charset=utf-8');
+      showToast('⬇ Downloaded <strong>SKILL.md</strong>');
+    });
+
+    document.getElementById('btnSaveDrive').addEventListener('click', saveToDrive);
+
+    // JSON Export / Import
+    document.getElementById('btnExportJson').addEventListener('click', function () {
+      const slug = P.sanitizeSkillSlug(state.profile.meta.skillSlug);
+      downloadFile(slug + '-profile.json', JSON.stringify(state.profile, null, 2), 'application/json');
+      showToast('Exported editable JSON profile.');
+    });
+
+    document.getElementById('inputImportJson').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed.meta || !parsed.visual) throw new Error('Invalid profile file');
+          state.profile = parsed;
+          renderAll();
+          showToast('Imported profile: <strong>' + esc(parsed.meta.skillName) + '</strong>');
+        } catch (err) {
+          showToast('Could not import JSON: ' + esc(err.message), 4500);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Gemini BYOK modal
+    const geminiModal = document.getElementById('geminiModal');
+    const savedKey = localStorage.getItem(LS_KEY_API);
+    if (savedKey) {
+      document.getElementById('geminiApiKeyInput').value = savedKey;
+      document.getElementById('geminiRememberKey').checked = true;
+    }
+
+    document.getElementById('btnOpenGemini').addEventListener('click', function () {
+      geminiModal.classList.add('open');
+    });
+    document.getElementById('btnCloseGemini').addEventListener('click', function () {
+      geminiModal.classList.remove('open');
+    });
+
+    document.getElementById('geminiImageInput').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const dataUrl = reader.result;
+        const base64 = dataUrl.split(',')[1];
+        state.pendingGeminiImage = { base64: base64, mimeType: file.type };
+        document.getElementById('geminiImagePreview').innerHTML =
+          '<img src="' + dataUrl + '" alt="Sample preview" style="max-height:140px;border-radius:6px;border:1px solid #cbd5e1;" />';
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('btnRunGemini').addEventListener('click', runGeminiExtraction);
+    document.getElementById('btnApplyGemini').addEventListener('click', applyPendingGeminiPatch);
+
+    // Saved Skills modal
+    document.getElementById('btnOpenSaved').addEventListener('click', openSavedSkillsModal);
+    document.getElementById('btnCloseSaved').addEventListener('click', function () {
+      document.getElementById('savedModal').classList.remove('open');
+    });
+
+    // Load Apps Script user context
+    if (hasGasBackend()) {
+      google.script.run
+        .withSuccessHandler(function (ctx) {
+          state.userContext = ctx;
+          document.getElementById('userPill').textContent = ctx.email || ctx.domain;
+          if (ctx.displayName && state.profile.meta.teacherName === 'Teacher') {
+            state.profile.meta.teacherName = ctx.displayName;
+            renderAll();
+          }
+        })
+        .getUserContext();
+    } else {
+      document.getElementById('userPill').textContent = 'Local Preview (sd76.ab.ca)';
+    }
+
+    renderAll();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>

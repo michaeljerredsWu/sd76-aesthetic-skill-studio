@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SD76 Teacher Aesthetic Skill Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fraunces:wght@600;700;800&family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans:wght@400;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lexend:wght@400;600;700&family=Nunito:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-mark">S76</div>
+      <div>
+        <h1 class="brand-title">Teacher Aesthetic Skill Studio</h1>
+        <div class="brand-sub">Design reusable <code>SKILL.md</code> styles for handouts, whiteboard slides &amp; websites</div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="userPill" class="user-pill">sd76.ab.ca</span>
+      <button type="button" class="btn btn-ai" id="btnOpenGemini">✨ Extract from Sample (BYOK)</button>
+      <button type="button" class="btn" id="btnOpenSaved">📂 Saved Skills</button>
+      <button type="button" class="btn" id="btnCopySkill">📋 Copy SKILL.md</button>
+      <button type="button" class="btn" id="btnDownloadSkill">⬇ Download SKILL.md</button>
+      <button type="button" class="btn btn-primary" id="btnSaveDrive">☁ Save to Drive</button>
+    </div>
+  </header>
+
+  <main class="studio-grid">
+    <!-- Left Column: Guided Questionnaire & Tuning Studio -->
+    <section class="panel" aria-label="Aesthetic Questionnaire and Tuning Controls">
+      <nav class="step-tabs" role="tablist">
+        <button type="button" class="step-tab active" data-step="0">1. Basics &amp; Tone</button>
+        <button type="button" class="step-tab" data-step="1">2. Visual System</button>
+        <button type="button" class="step-tab" data-step="2">3. Handouts</button>
+        <button type="button" class="step-tab" data-step="3">4. Slides</button>
+        <button type="button" class="step-tab" data-step="4">5. Websites</button>
+      </nav>
+
+      <div id="stepContainer" class="panel-body"></div>
+
+      <div class="step-footer">
+        <button type="button" class="btn" id="btnPrevStep">← Back</button>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-sm" id="btnExportJson" title="Download editable profile JSON">Export JSON</button>
+          <label class="btn btn-sm" style="margin:0;">
+            Import JSON
+            <input type="file" id="inputImportJson" accept=".json,application/json" style="display:none;" />
+          </label>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnNextStep">Next →</button>
+      </div>
+    </section>
+
+    <!-- Right Column: Live Interactive Preview & SKILL.md Inspector -->
+    <section class="panel preview-sticky" aria-label="Live Preview and SKILL.md Output">
+      <div class="preview-toolbar">
+        <div class="preview-tabs">
+          <button type="button" class="preview-tab active" data-preview="handout">📄 Handout</button>
+          <button type="button" class="preview-tab" data-preview="slide">🖥️ Whiteboard Slide</button>
+          <button type="button" class="preview-tab" data-preview="website">🌐 Classroom Website</button>
+          <button type="button" class="preview-tab" data-preview="skill">🧩 SKILL.md</button>
+        </div>
+        <div id="previewMetaBadges" style="display:flex;gap:6px;align-items:center;"></div>
+      </div>
+
+      <div class="preview-stage">
+        <div id="previewSubControls" class="sub-controls"></div>
+        <div id="previewOutput"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BYOK Gemini Sample Extraction Modal -->
+  <div id="geminiModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="geminiModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="geminiModalTitle">✨ Extract Aesthetic from Sample (BYOK Gemini)</strong>
+        <button type="button" class="btn btn-sm" id="btnCloseGemini">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0;font-size:13px;color:#475569;">
+          Upload a screenshot or photo of a worksheet, slide, or website you love. Gemini will analyze its colors, typography vibe, density, and borders so you can apply them to the Studio.
+        </p>
+
+        <div class="field">
+          <label for="geminiApiKeyInput">
+            <span>Your Gemini API Key (BYOK)</span>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-size:11px;color:#0f766e;">Get a free key ↗</a>
+          </label>
+          <input type="password" id="geminiApiKeyInput" placeholder="AIza..." autocomplete="off" />
+          <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:500;font-size:12px;color:#475569;">
+            <input type="checkbox" id="geminiRememberKey" />
+            Remember key in this browser only (never stored on server)
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="geminiArtifactHint">What kind of sample is this?</label>
+          <select id="geminiArtifactHint">
+            <option value="classroom handout / worksheet">Classroom Handout / Worksheet</option>
+            <option value="whiteboard presentation slide">Whiteboard Presentation Slide</option>
+            <option value="classroom website">Classroom Website</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="geminiImageInput">Sample Image (PNG, JPEG, or WebP)</label>
+          <input type="file" id="geminiImageInput" accept="image/png,image/jpeg,image/webp" />
+          <div id="geminiImagePreview" style="margin-top:10px;"></div>
+        </div>
+
+        <div id="geminiStatus" style="font-size:12px;margin:10px 0;"></div>
+        <div id="geminiResultBox" style="display:none;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-bottom:12px;"></div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button type="button" class="btn" id="btnRunGemini">Analyze Sample</button>
+          <button type="button" class="btn btn-primary" id="btnApplyGemini" style="display:none;">Apply to Studio</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Skills Modal -->
+  <div id="savedModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="savedModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="savedModalTitle">📂 Saved Aesthetic Skills (Google Drive)</strong>
+        <button type="button" class="btn btn-sm" id="btnCloseSaved">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="savedListContainer" style="font-size:13px;color:#475569;">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <?!= include('Presets'); ?>
+  <?!= include('SkillGenerator'); ?>
+  <?!= include('PreviewRenderer'); ?>
+  <?!= include('App'); ?>
+</body>
+</html>

@@ -1,0 +1,353 @@
+<script>
+(function (global) {
+  'use strict';
+
+  const SCALE_LABELS = {
+    formality: {
+      1: 'Playful & conversational',
+      2: 'Warm & approachable',
+      3: 'Balanced classroom tone',
+      4: 'Structured & academic',
+      5: 'Formal & collegiate',
+    },
+    scaffolding: {
+      1: 'Open-ended / independent',
+      2: 'Light prompts & cues',
+      3: 'Balanced guidance',
+      4: 'Step-by-step scaffolded',
+      5: 'Heavily guided with sentence starters & checklists',
+    },
+    visualEnergy: {
+      1: 'Ultra-calm & serene',
+      2: 'Quiet & understated',
+      3: 'Balanced & inviting',
+      4: 'Lively & color-coded',
+      5: 'High-energy & expressive',
+    },
+  };
+
+  const HANDOUT_BLUEPRINTS = {
+    'guided-notes': {
+      title: 'Guided Notes',
+      rules:
+        'Use a two-column or clearly chunked section layout with bold key terms, generous blank lines for student fill-ins, and a short "Big Idea / Summary" reflection box at the bottom.',
+    },
+    'practice-worksheet': {
+      title: 'Practice Worksheet',
+      rules:
+        'Group items by gradual release ("Worked Example" -> "Guided Practice" -> "Try It Yourself"). Number every item clearly and reserve explicit, uncluttered workspace beneath each prompt.',
+    },
+    'lab-sheet': {
+      title: 'Lab / Inquiry Sheet',
+      rules:
+        'Organize into clear numbered stages: Question/Hypothesis, Materials & Safety callout, structured Data Table with clean gridlines, Analysis questions, and Conclusion.',
+    },
+    'reading-article': {
+      title: 'Reading / Article',
+      rules:
+        'Keep reading line length to 60–75 characters with wide annotation margins, numbered paragraphs for class reference, and a sidebar or top box for 3–5 key vocabulary words.',
+    },
+    'exit-ticket': {
+      title: 'Exit Ticket / Quick Check',
+      rules:
+        'Design to fit cleanly on a half-page (2-up per Letter sheet) with 1–2 focused formative prompts and a quick 3-level confidence self-check (Got It / Almost / Need Help).',
+    },
+    'rubric-checklist': {
+      title: 'Rubric / Checklist',
+      rules:
+        'Use student-friendly "I can..." language, 3–4 clearly distinct proficiency columns (or checkboxes), bolded key differentiators, and a dedicated teacher/peer feedback box.',
+    },
+  };
+
+  const SLIDE_BLUEPRINTS = {
+    'lesson-hook': {
+      title: 'Lesson Hook / Agenda',
+      rules:
+        'Feature one compelling entry prompt or visual question alongside a compact 3-step class agenda and today\'s learning target.',
+    },
+    'direct-instruction': {
+      title: 'Concept Explanation',
+      rules:
+        'Dedicate each slide to ONE core idea. Pair concise anchor text with a diagram, analogy, or visual callout—never a wall of prose.',
+    },
+    'worked-example': {
+      title: 'Worked Example',
+      rules:
+        'Present the problem at top, then reveal numbered solution steps using consistent color-coding (Primary = step label, Accent = key transformation or common pitfall).',
+    },
+    'group-activity': {
+      title: 'Think-Pair-Share / Activity',
+      rules:
+        'Use bold action verbs ("1. Think 2 min  2. Pair & compare  3. Share"), display a prominent visual timer badge, and state exactly what students produce.',
+    },
+    'summary-exit': {
+      title: 'Summary / Exit Prompt',
+      rules:
+        'Recap 2–3 essential takeaways in short phrases and close with one visible exit prompt or homework reminder.',
+    },
+  };
+
+  const WEBSITE_BLUEPRINTS = {
+    'unit-hub': {
+      title: 'Unit Hub / Course Home',
+      rules:
+        'Lead with the current week/unit banner, a scannable "This Week at a Glance" schedule card, and 3–4 large clickable tiles for lessons, handouts, and assessments.',
+    },
+    'study-guide': {
+      title: 'Interactive Study Guide',
+      rules:
+        'Chunk review topics into collapsible accordions or flashcards, pair concise summaries with visual examples, and include interactive self-check questions with immediate feedback.',
+    },
+    'assignment-portal': {
+      title: 'Assignment / Project Portal',
+      rules:
+        'Display due date and milestones upfront, embed clear step-by-step instructions, a student-friendly rubric table, and downloadable templates or exemplars.',
+    },
+    'resource-library': {
+      title: 'Resource Library',
+      rules:
+        'Organize curated links, videos, and readings in a clean searchable/filterable card grid with short 1-sentence descriptions and media-type badges (Video, Reading, Tool).',
+    },
+  };
+
+  function yamlSingleLine(str) {
+    return String(str || '')
+      .replace(/\r?\n/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function mapLabels(ids, catalog) {
+    if (!Array.isArray(ids) || ids.length === 0) return ['general classroom materials'];
+    return ids.map(function (id) {
+      const found = catalog.find(function (item) { return item.id === id; });
+      return found ? found.label : id;
+    });
+  }
+
+  function generateSkillMarkdown(profile) {
+    const P = global.StudioPresets;
+    const slug = P.sanitizeSkillSlug(profile.meta.skillSlug || profile.meta.skillName);
+    const skillName = yamlSingleLine(profile.meta.skillName) || 'Classroom Aesthetic Skill';
+    const teacherName = yamlSingleLine(profile.meta.teacherName) || 'the teacher';
+    const gradeBand = yamlSingleLine(profile.meta.gradeBand) || 'General';
+    const subjectArea = yamlSingleLine(profile.meta.subjectArea) || 'Cross-Curricular';
+
+    const archetypeObj =
+      P.ARCHETYPES.find(function (a) { return a.id === profile.personality.archetype; }) ||
+      P.ARCHETYPES[0];
+    const fontObj = P.FONT_PAIRINGS[profile.visual.fontPairing] || P.FONT_PAIRINGS['friendly-sans'];
+
+    const handoutLabels = mapLabels(profile.handouts.enabledTypes, P.HANDOUT_TYPES);
+    const slideLabels = mapLabels(profile.slides.enabledTypes, P.SLIDE_TYPES);
+    const websiteLabels = mapLabels(profile.websites.enabledTypes, P.WEBSITE_TYPES);
+
+    const pal = profile.visual.palette;
+    const textBgContrast = P.computeContrastRatio(pal.text, pal.background);
+    const textSurfaceContrast = P.computeContrastRatio(pal.text, pal.surface);
+
+    const description = yamlSingleLine(
+      'Apply ' + teacherName + "'s " + archetypeObj.label + ' classroom aesthetic for Grade ' +
+      gradeBand + ' ' + subjectArea + ' materials. Use this skill whenever creating, formatting, ' +
+      'or restyling handouts (' + handoutLabels.join(', ') + '), whiteboard slides (' +
+      slideLabels.join(', ') + '), or classroom websites (' + websiteLabels.join(', ') + ').'
+    );
+
+    const acc = profile.personality.accessibility || {};
+    const accessibilityLines = [];
+    if (acc.dyslexiaFriendly) {
+      accessibilityLines.push('- **Dyslexia-friendly typography**: Prefer open, unambiguous sans-serif fonts (`Lexend` / `Atkinson Hyperlegible`), left-aligned body text (never justified), and generous line spacing (`>= 1.5`).');
+    }
+    if (acc.highContrast) {
+      accessibilityLines.push('- **High-contrast enforcement**: Maintain WCAG AAA (`>= 7:1`) where possible and never drop below WCAG AA (`4.5:1`) for body text or `3:1` for large slide headings.');
+    }
+    if (acc.reducedClutter) {
+      accessibilityLines.push('- **Reduced visual clutter (ADHD/UDL-friendly)**: Chunk content into short numbered steps, preserve generous whitespace, and avoid decorative clip art or competing sidebars.');
+    }
+    if (acc.inkSaverDefault) {
+      accessibilityLines.push('- **Print & photocopy safe**: Never rely on large solid dark backgrounds in printable handouts; use crisp borders, subtle tints, and strong black/charcoal ink.');
+    }
+    if (accessibilityLines.length === 0) {
+      accessibilityLines.push('- Maintain WCAG AA readability (`>= 4.5:1` text contrast) and clear visual hierarchy across print and screen.');
+    }
+
+    const densityMap = {
+      compact: 'Compact (tighter padding `12px–16px`, efficient page usage for upper grades)',
+      balanced: 'Balanced (comfortable padding `18px–24px`, clear section breaks)',
+      airy: 'Airy & spacious (generous padding `24px–32px`, ample breathing room and writing space)',
+    };
+
+    const borderMap = {
+      none: 'Borderless surfaces separated by background tint and whitespace',
+      hairline: 'Subtle `1px solid` hairline dividers and card frames',
+      crisp: 'Crisp `2px solid` borders for high clarity in print and projection',
+      dashed: 'Friendly `2px dashed` borders for cut-outs, callouts, and tactile sections',
+    };
+
+    const elevationMap = {
+      flat: 'Flat (no drop shadows; print-identical clarity)',
+      subtle: 'Subtle soft shadow (`0 2px 10px rgba(15, 23, 42, 0.06)`) on digital cards only',
+      offset: 'Playful tactile offset shadow (`3px 3px 0` in primary/ink color) on digital cards',
+    };
+
+    const printModeMap = {
+      'full-color': 'Full color allowed, while ensuring grayscale legibility if photocopied',
+      'ink-saver': 'Ink-saver: white page background, dark ink body text, color reserved for thin accents, badges, and section rules',
+      'bw-photocopy': 'Strict B&W photocopy-ready: rely on typography weight, borders, patterns, and grayscale contrast—never color alone',
+    };
+
+    const answerSpaceMap = {
+      lined: 'Ruled writing lines (`28px–34px` row height)',
+      grid: 'Light dot/square grid for math work, graphing, and diagrams',
+      'open-box': 'Clean bordered response boxes with generous interior padding',
+      blank: 'Open uncluttered whitespace beneath prompts',
+    };
+
+    const slidePolarityMap = {
+      light: 'Light whiteboard background (`#FFFFFF` or soft tint) for bright classrooms with ambient daylight',
+      warm: 'Warm off-white/cream canvas (`' + pal.background + '`) to reduce projector glare and eye strain',
+      dark: 'Dark low-glare slate/navy canvas (`#0F172A`) with crisp high-contrast light text (`#F8FAFC`)',
+    };
+
+    const lines = [
+      '---',
+      'name: ' + slug,
+      'description: >-',
+      '  ' + description,
+      '---',
+      '',
+      '# ' + skillName,
+      '',
+      '> **Context**: Designed for **Grade ' + gradeBand + '** (' + subjectArea + ') — *' + archetypeObj.label + '* aesthetic.',
+      profile.meta.summary ? '> ' + yamlSingleLine(profile.meta.summary) : '',
+      '',
+      '## 1. Voice, Pedagogy & Accessibility Guardrails',
+      '',
+      '- **Tone & Formality**: ' + (SCALE_LABELS.formality[profile.personality.formality] || 'Balanced') + ' (' + profile.personality.formality + '/5)',
+      '- **Scaffolding Level**: ' + (SCALE_LABELS.scaffolding[profile.personality.scaffolding] || 'Balanced') + ' (' + profile.personality.scaffolding + '/5)',
+      '- **Visual Energy**: ' + (SCALE_LABELS.visualEnergy[profile.personality.visualEnergy] || 'Balanced') + ' (' + profile.personality.visualEnergy + '/5)',
+      accessibilityLines.join('\n'),
+      '',
+      '## 2. Core Visual System (Design Tokens)',
+      '',
+      'Use these exact CSS custom properties (or matching document styles in Google Docs / Slides / HTML):',
+      '',
+      '```css',
+      ':root {',
+      '  --color-primary: ' + pal.primary + ';',
+      '  --color-secondary: ' + pal.secondary + ';',
+      '  --color-accent: ' + pal.accent + ';',
+      '  --color-bg: ' + pal.background + ';',
+      '  --color-surface: ' + pal.surface + ';',
+      '  --color-text: ' + pal.text + ';',
+      '  --color-text-muted: ' + pal.mutedText + ';',
+      '  --font-heading: ' + fontObj.heading + ';',
+      '  --font-body: ' + fontObj.body + ';',
+      '  --font-mono: ' + fontObj.mono + ';',
+      '  --font-size-base: ' + profile.visual.baseFontSize + 'px;',
+      '  --line-height-body: ' + profile.visual.lineHeight + ';',
+      '  --radius-card: ' + profile.visual.cornerRadius + 'px;',
+      '}',
+      '```',
+      '',
+      '- **Typography Pairing**: ' + fontObj.label + ' — ' + fontObj.description,
+      '- **Contrast Baseline**: Body ink on background = `' + textBgContrast.toFixed(1) + ':1`; Body ink on surface = `' + textSurfaceContrast.toFixed(1) + ':1`.',
+      '- **Surface & Borders**: ' + (borderMap[profile.visual.borderStyle] || borderMap.hairline) + '; Corner radius `' + profile.visual.cornerRadius + 'px`.',
+      '- **Elevation**: ' + (elevationMap[profile.visual.elevation] || elevationMap.subtle) + '.',
+      '- **Layout Density**: ' + (densityMap[profile.visual.density] || densityMap.balanced) + '.',
+      '- **Icons & Visual Accents**: `' + profile.visual.iconStyle + '` (use sparingly as functional wayfinding cues, never clutter).',
+      '',
+      '## 3. Handout Blueprints & Print Rules',
+      '',
+      '- **Page Setup**: ' + (profile.handouts.paperSize === 'legal' ? 'Legal (8.5 × 14 in)' : 'US/Canadian Letter (8.5 × 11 in)') + ', `' + profile.handouts.marginPreset + '` margins (`0.65in–0.85in`), clean `@media print` page breaks (`break-inside: avoid` on questions/cards).',
+      '- **Print Mode**: ' + (printModeMap[profile.handouts.printMode] || printModeMap['ink-saver']) + '.',
+      '- **Header Block**: `' + profile.handouts.headerStyle + '`' +
+        (profile.handouts.showNameDateBar ? ' including a clean **Name / Date / Class** strip' : '') +
+        (profile.handouts.showLearningTarget ? ' and a prominent **Learning Target ("I can...")** callout.' : '.'),
+      '- **Student Response Space**: ' + (answerSpaceMap[profile.handouts.answerSpaceStyle] || answerSpaceMap.lined) + '.',
+      '- **Callout Boxes**: `' + profile.handouts.calloutStyle + '` style for Vocabulary, Tips, and "Check Your Work" prompts.',
+      '',
+      '### Enabled Handout Types',
+    ];
+
+    (profile.handouts.enabledTypes || []).forEach(function (typeId) {
+      const bp = HANDOUT_BLUEPRINTS[typeId];
+      if (bp) {
+        lines.push('- **' + bp.title + '**: ' + bp.rules);
+      }
+    });
+
+    lines.push(
+      '',
+      '## 4. Whiteboard Slide Blueprints',
+      '',
+      '- **Canvas & Polarity**: `' + profile.slides.aspectRatio + '` aspect ratio; ' + (slidePolarityMap[profile.slides.polarity] || slidePolarityMap.light) + '.',
+      '- **Back-of-Room Legibility**: Minimum body font size **`' + profile.slides.minBodyPt + 'pt`** (headings `>= ' + Math.max(profile.slides.minBodyPt + 12, 40) + 'pt`). Never shrink text to cram more content—split onto a second slide instead.',
+      '- **Cognitive Load Cap**: Maximum **`' + profile.slides.maxBulletsPerSlide + '` concise bullets** (or `<= 40 words`) per content slide.',
+      '- **Preferred Layout**: `' + profile.slides.layoutPreference + '` with consistent slide anatomy' +
+        (profile.slides.showSlideNumber ? ', visible slide numbers' : '') +
+        (profile.slides.showLearningGoalFooter ? ', and a subtle learning-goal footer strip.' : '.'),
+      '- **Interactive Classroom Cues**: ' + (profile.slides.interactiveCues ? 'Include clear visual badges for timers, partner talk, notebook writing, or Chromebook tasks.' : 'Keep slides minimal without extra activity badges unless requested.'),
+      '',
+      '### Enabled Slide Types'
+    );
+
+    (profile.slides.enabledTypes || []).forEach(function (typeId) {
+      const bp = SLIDE_BLUEPRINTS[typeId];
+      if (bp) {
+        lines.push('- **' + bp.title + '**: ' + bp.rules);
+      }
+    });
+
+    lines.push(
+      '',
+      '## 5. Classroom Website Blueprints',
+      '',
+      '- **Navigation & Structure**: `' + profile.websites.navStyle + '` navigation with a `' + profile.websites.heroStyle + '` page header and `' + profile.websites.cardStyle + '` content cards.',
+      '- **Student Device Readiness**: ' + (profile.websites.chromebookOptimized ? 'Optimize first for 1366×768 student Chromebooks and tablets—zero horizontal scroll, large tap targets (`>= 44px`), and fast-loading assets.' : 'Responsive desktop-and-tablet layout.'),
+      '- **Motion & Polish**: `' + profile.websites.motionLevel + '` animations (always respect `prefers-reduced-motion: reduce`).',
+      '- **Classroom Utility Features**: ' +
+        [
+          profile.websites.includePrintButton ? 'Include a clean "Print / Save PDF" button with print-optimized CSS' : null,
+          profile.websites.includeSelfCheckCards ? 'Include interactive "Check Your Understanding" reveal/quiz cards' : null,
+        ]
+          .filter(Boolean)
+          .join('; ') + (profile.websites.includePrintButton || profile.websites.includeSelfCheckCards ? '.' : 'Keep components minimal and static.'),
+      '',
+      '### Enabled Website Types'
+    );
+
+    (profile.websites.enabledTypes || []).forEach(function (typeId) {
+      const bp = WEBSITE_BLUEPRINTS[typeId];
+      if (bp) {
+        lines.push('- **' + bp.title + '**: ' + bp.rules);
+      }
+    });
+
+    lines.push(
+      '',
+      '## 6. Pre-Delivery Quality Checklist',
+      '',
+      'Before delivering any handout, slide deck, or classroom webpage styled with this skill, verify:',
+      '1. **Color & Contrast**: Text meets WCAG AA (`>= 4.5:1`) and still communicates meaning in grayscale.',
+      '2. **Handout Print Check**: Fits cleanly on ' + (profile.handouts.paperSize === 'legal' ? 'Legal' : 'Letter') + ' paper with zero orphaned headings and generous student writing space.',
+      '3. **Whiteboard Readability**: All slide body text is `>= ' + profile.slides.minBodyPt + 'pt` with `<= ' + profile.slides.maxBulletsPerSlide + '` points per slide.',
+      '4. **Student Usability**: Tone matches Grade ' + gradeBand + ' (' + (SCALE_LABELS.formality[profile.personality.formality] || 'balanced') + ') and works cleanly on student Chromebooks.',
+      ''
+    );
+
+    return lines
+      .filter(function (line, idx, arr) {
+        return !(line === '' && arr[idx - 1] === '');
+      })
+      .join('\n');
+  }
+
+  global.StudioSkillGenerator = {
+    generateSkillMarkdown: generateSkillMarkdown,
+    HANDOUT_BLUEPRINTS: HANDOUT_BLUEPRINTS,
+    SLIDE_BLUEPRINTS: SLIDE_BLUEPRINTS,
+    WEBSITE_BLUEPRINTS: WEBSITE_BLUEPRINTS,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
