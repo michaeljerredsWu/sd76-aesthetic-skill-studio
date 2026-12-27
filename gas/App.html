@@ -70,7 +70,7 @@
         const pal = preset.profile.visual.palette;
         return (
           '<button type="button" class="preset-card" data-preset="' + preset.id + '">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;">' +
           '<strong style="font-size:12px;">' + esc(preset.name) + '</strong>' +
           '<span style="font-size:10px;color:#64748b;">' + esc(preset.badge) + '</span>' +
           '</div>' +
